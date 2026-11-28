@@ -85,10 +85,6 @@ def test_us_fundamentals_helpers():
     assert us_data._pct(None) is None
 
 
-def test_tape_covers_template_instruments():
-    assert list(us_data.TAPE) == ["SPX500", "NAS100", "USDINR", "XAUUSD", "USOIL", "BTCUSD"]
-
-
 def test_interval_30m_registered():
     from nxtvue.api import market_gateway as mg
 

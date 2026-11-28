@@ -10,7 +10,6 @@ from .models import (
     PortfolioHolding, PortfolioSummary, PortfolioMetrics,
     PortfolioHoldingRequest, PortfolioSyncRequest, PortfolioResponse,
     PortfolioSyncResponse, WatchlistItem, WatchlistRequest, WatchlistResponse,
-    AnalysisHistoryItem, AnalysisHistoryResponse,
     PortfolioIntelligenceResponse
 )
 
@@ -20,7 +19,6 @@ DATA_DIR.mkdir(exist_ok=True)
 
 PORTFOLIO_FILE = DATA_DIR / "portfolio.json"
 WATCHLIST_FILE = DATA_DIR / "watchlist.json"
-ANALYSIS_HISTORY_FILE = DATA_DIR / "analysis_history.json"
 
 
 class PortfolioService:
@@ -43,8 +41,6 @@ class PortfolioService:
             })
         if not WATCHLIST_FILE.exists():
             self._save_watchlist({"items": []})
-        if not ANALYSIS_HISTORY_FILE.exists():
-            self._save_analysis_history({"items": []})
 
     def _load_portfolio(self) -> Dict[str, Any]:
         with open(PORTFOLIO_FILE, "r") as f:
@@ -60,14 +56,6 @@ class PortfolioService:
 
     def _save_watchlist(self, data: Dict[str, Any]):
         with open(WATCHLIST_FILE, "w") as f:
-            json.dump(data, f, indent=2)
-
-    def _load_analysis_history(self) -> Dict[str, Any]:
-        with open(ANALYSIS_HISTORY_FILE, "r") as f:
-            return json.load(f)
-
-    def _save_analysis_history(self, data: Dict[str, Any]):
-        with open(ANALYSIS_HISTORY_FILE, "w") as f:
             json.dump(data, f, indent=2)
 
     # ─── Portfolio Holdings ──────────────────────────────────────────────────
@@ -229,72 +217,6 @@ class PortfolioService:
         data["items"] = items
         self._save_watchlist(data)
         return self.get_watchlist(user_id)
-
-    # ─── Analysis History ───────────────────────────────────────────────────
-
-    def get_analysis_history(
-        self,
-        user_id: str = "default",
-        page: int = 1,
-        page_size: int = 10,
-        analysis_type: Optional[str] = None
-    ) -> AnalysisHistoryResponse:
-        """Get user's analysis history."""
-        data = self._load_analysis_history()
-        items = data.get("items", [])
-
-        # Filter by type
-        if analysis_type:
-            items = [item for item in items if item.get("analysis_type") == analysis_type]
-
-        # Sort by created_at descending
-        items.sort(key=lambda x: x.get("created_at", ""), reverse=True)
-
-        # Paginate
-        total = len(items)
-        start = (page - 1) * page_size
-        end = start + page_size
-        paginated = items[start:end]
-
-        history_items = [AnalysisHistoryItem(**item) for item in paginated]
-
-        return AnalysisHistoryResponse(
-            items=history_items,
-            total=total,
-            page=page,
-            page_size=page_size
-        )
-
-    def add_analysis_history(
-        self,
-        user_id: str,
-        ticker: str,
-        market: str,
-        analysis_type: str,
-        projection_year: int,
-        status: str,
-        pdf_path: Optional[str] = None
-    ) -> AnalysisHistoryItem:
-        """Add analysis to history."""
-        data = self._load_analysis_history()
-        items = data.get("items", [])
-
-        item = {
-            "id": f"analysis_{len(items) + 1}_{int(datetime.utcnow().timestamp())}",
-            "ticker": ticker,
-            "market": market,
-            "analysis_type": analysis_type,
-            "created_at": datetime.utcnow().isoformat(),
-            "projection_year": projection_year,
-            "status": status,
-            "pdf_path": pdf_path,
-        }
-
-        items.append(item)
-        data["items"] = items
-        self._save_analysis_history(data)
-
-        return AnalysisHistoryItem(**item)
 
 
 # ─── Portfolio Intelligence ──────────────────────────────────────────────────

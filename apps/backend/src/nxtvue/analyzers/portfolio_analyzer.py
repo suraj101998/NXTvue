@@ -434,6 +434,3 @@ class PortfolioAnalyzer:
 
 
 portfolio_analyzer = PortfolioAnalyzer()
-# Backward compatibility alias
-PortfolioEngine = PortfolioAnalyzer
-portfolio_engine = portfolio_analyzer

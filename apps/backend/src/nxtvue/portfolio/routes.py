@@ -7,7 +7,6 @@ from pydantic import BaseModel
 from .models import (
     PortfolioResponse, PortfolioSyncRequest, PortfolioSyncResponse,
     WatchlistResponse, WatchlistRequest,
-    AnalysisHistoryResponse, AnalysisHistoryItem,
     PortfolioIntelligenceResponse
 )
 import asyncio
@@ -62,40 +61,6 @@ async def remove_from_watchlist(
 ):
     """Remove item from watchlist."""
     return portfolio_service.remove_from_watchlist(current_user.id, ticker)
-
-
-# ─── Analysis History ────────────────────────────────────────────────────────
-
-@router.get("/analysis/history", response_model=AnalysisHistoryResponse)
-async def get_analysis_history(
-    page: int = Query(1, ge=1),
-    page_size: int = Query(10, ge=1, le=50),
-    analysis_type: Optional[str] = Query(None, pattern="^(stock|compare|portfolio)$"),
-    current_user: User = Depends(get_current_user)
-):
-    """Get user's analysis history."""
-    return portfolio_service.get_analysis_history(
-        current_user.id,
-        page=page,
-        page_size=page_size,
-        analysis_type=analysis_type
-    )
-
-
-@router.get("/analysis/history/{analysis_id}", response_model=AnalysisHistoryItem)
-async def get_analysis_by_id(
-    analysis_id: str,
-    current_user: User = Depends(get_current_user)
-):
-    """Get specific analysis by ID."""
-    data = portfolio_service.get_analysis_history(current_user.id, page=1, page_size=1000)
-    for item in data.items:
-        if item.id == analysis_id:
-            return item
-    raise HTTPException(
-        status_code=status.HTTP_404_NOT_FOUND,
-        detail="Analysis not found"
-    )
 
 
 # ─── Portfolio Intelligence ──────────────────────────────────────────────────

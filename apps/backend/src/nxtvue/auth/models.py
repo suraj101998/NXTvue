@@ -48,18 +48,6 @@ class TokenPayload(BaseModel):
     type: str  # "access" or "refresh"
 
 
-class LoginRequest(BaseModel):
-    """Login request body."""
-    email: str
-    password: str  # In production, use OAuth instead
-
-
-class AuthCallbackRequest(BaseModel):
-    """OAuth callback request."""
-    code: str
-    state: str
-
-
 class AuthResponse(BaseModel):
     """Auth response."""
     user: User

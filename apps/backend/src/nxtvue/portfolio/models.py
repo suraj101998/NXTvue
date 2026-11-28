@@ -134,26 +134,6 @@ class WatchlistResponse(BaseModel):
     items: List[WatchlistItem]
 
 
-class AnalysisHistoryItem(BaseModel):
-    """Analysis history item model."""
-    id: str
-    ticker: str
-    market: str
-    analysis_type: str  # "stock", "compare", "portfolio"
-    created_at: str
-    projection_year: int
-    status: str  # "completed", "failed"
-    pdf_path: Optional[str] = None
-
-
-class AnalysisHistoryResponse(BaseModel):
-    """Analysis history response model."""
-    items: List[AnalysisHistoryItem]
-    total: int
-    page: int
-    page_size: int
-
-
 # ─── Search ────────────────────────────────────────────────────────────────────
 
 class SearchResultItem(BaseModel):

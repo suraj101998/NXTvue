@@ -23,7 +23,7 @@ for _p in [
     if os.path.isfile(_p):
         load_dotenv(_p)
 
-from fastapi import FastAPI, BackgroundTasks, File, HTTPException, Query, UploadFile, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, File, HTTPException, Query, UploadFile, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel
@@ -227,36 +227,9 @@ class ChatRequest(BaseModel):
     context: Optional[Dict[str, Any]] = None
 
 
-class UserSettingsModel(BaseModel):
-    default_market: str = "india"
-    default_currency: str = "INR"
-    default_year: int = 2026
-    risk_profile: str = "moderate"
-    theme: str = "dark"
-    email_alerts: bool = True
-    price_alerts: bool = True
-    rebalance_alerts: bool = True
-    live_indices_interval: int = 5
-
-
 # ---------------------------------------------------------------------------
 # Routes
 # ---------------------------------------------------------------------------
-
-@app.get("/health", response_model=HealthResponse)
-@app.get("/api/v1/health", response_model=HealthResponse)
-async def health_check():
-    return HealthResponse(
-        status="healthy",
-        version="0.1.0",
-        services={
-            "database": False,
-            "cache": bool(_indices_cache),
-            "llm": bool(os.environ.get("BOB_API_KEY")),
-            "data_providers": True,
-        },
-    )
-
 
 @app.get("/health", response_model=HealthResponse)
 @app.get("/api/v1/health", response_model=HealthResponse)
@@ -309,7 +282,6 @@ async def _get_indices_data() -> IndicesData:
     )
 
 
-@app.get("/api/indices", response_model=IndicesData)
 @app.get("/api/v1/indices", response_model=IndicesData)
 async def get_indices():
     """Get live market indices (NSE/BSE + US). Cached for `indices_cache_ttl` seconds."""
@@ -1079,27 +1051,6 @@ async def chat_sync(request: ChatRequest):
         None, lambda: _generate_copilot_reply(request.messages, request.context)
     )
     return {"reply": reply}
-
-
-# ---------------------------------------------------------------------------
-# User Settings & Profile API
-# ---------------------------------------------------------------------------
-
-_user_settings_db: Dict[str, dict] = {}
-
-
-@app.get("/api/v1/user/settings")
-async def get_user_settings():
-    """Get current user settings."""
-    return _user_settings_db.get("default", UserSettingsModel().model_dump())
-
-
-@app.put("/api/v1/user/settings")
-async def update_user_settings(settings: UserSettingsModel):
-    """Update user preferences & settings."""
-    _user_settings_db["default"] = settings.model_dump()
-    return {"status": "success", "settings": _user_settings_db["default"]}
-
 
 
 if __name__ == "__main__":

@@ -66,9 +66,12 @@ class AuthService:
                 format=serialization.PublicFormat.SubjectPublicKeyInfo,
             ).decode()
 
+            newline = chr(10)
+            private_oneline = private_pem.replace(newline, '\\n')
+            public_oneline = public_pem.replace(newline, '\\n')
             print("\n=== DEVELOPMENT KEYS (add to .env) ===")
-            print(f"JWT_PRIVATE_KEY='{private_pem.replace(chr(10), '\\n')}'")
-            print(f"JWT_PUBLIC_KEY='{public_pem.replace(chr(10), '\\n')}'")
+            print(f"JWT_PRIVATE_KEY='{private_oneline}'")
+            print(f"JWT_PUBLIC_KEY='{public_oneline}'")
             print("======================================\n")
 
     def _get_private_key_pem(self) -> str:

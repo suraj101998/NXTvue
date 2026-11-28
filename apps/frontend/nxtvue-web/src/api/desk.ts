@@ -18,14 +18,6 @@ export interface LiveQuote {
   exchange: string | null
 }
 
-export interface TapeItem {
-  label: string
-  name: string
-  dp: number
-  price: number | null
-  changePct: number | null
-}
-
 export interface UsFundamentals {
   symbol: string
   stale: boolean
@@ -348,7 +340,6 @@ const D = '/api/v1/desk'
 
 export const fetchLiveQuote = (symbol: string, market: string, signal?: AbortSignal) =>
   getJson<LiveQuote>(`${M}/quote?${q({ symbol, market })}`, signal)
-export const fetchTape = (signal?: AbortSignal) => getJson<{ stale: boolean; items: TapeItem[] }>(`${M}/tape`, signal)
 export const fetchUsFundamentals = (symbol: string, signal?: AbortSignal) =>
   getJson<UsFundamentals>(`${M}/us/fundamentals/${encodeURIComponent(symbol)}`, signal)
 export const fetchClock = (market: string, signal?: AbortSignal) => getJson<MarketClock>(`${D}/clock?${q({ market })}`, signal)

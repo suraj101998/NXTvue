@@ -178,6 +178,3 @@ class RiskAnalyzer:
 
 
 risk_analyzer = RiskAnalyzer()
-# Backward compatibility alias
-RiskEngine = RiskAnalyzer
-risk_engine = risk_analyzer

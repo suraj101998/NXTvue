@@ -6,7 +6,6 @@ from urllib.parse import urlencode
 from fastapi import APIRouter, HTTPException, Query, status
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import RedirectResponse
-from pydantic import BaseModel
 from typing import Any, Dict
 
 from ..tools.indmoney_client import (
@@ -228,14 +227,6 @@ async def indmoney_watchlist():
 
 # ─── Token management routes ──────────────────────────────────────────────────
 
-class TokenUpdateRequest(BaseModel):
-    access_token: str
-    refresh_token: str
-    expires_in: int = 3600
-    client_id: str = ""
-    client_secret: str = ""
-
-
 @router.get("/token/status")
 async def indmoney_token_status():
     """
@@ -258,22 +249,6 @@ async def indmoney_token_refresh():
         raise _reauth_http(exc)
     except RuntimeError as exc:
         raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=str(exc))
-
-
-@router.post("/token/update")
-async def indmoney_token_update(req: TokenUpdateRequest):
-    """
-    Store a freshly-obtained token set after a new OAuth sign-in.
-    Call this from the OAuth callback after completing the browser flow.
-    """
-    token_manager.update(
-        access_token=req.access_token,
-        refresh_token=req.refresh_token,
-        expires_in=req.expires_in,
-        client_id=req.client_id or None,
-        client_secret=req.client_secret or None,
-    )
-    return {"success": True, **token_manager.status()}
 
 
 @router.post("/connect")

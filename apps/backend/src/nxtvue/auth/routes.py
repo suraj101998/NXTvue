@@ -1,12 +1,14 @@
 """Authentication API routes."""
 
+from typing import Optional
+
 from fastapi import APIRouter, Depends, HTTPException, status, Response, Request, Cookie
 from fastapi.responses import RedirectResponse
 from pydantic import EmailStr
 
 from .models import (
     User, TokenPair, AuthResponse, RefreshRequest, RefreshResponse,
-    UserResponse, LogoutResponse, AuthCallbackRequest
+    UserResponse, LogoutResponse
 )
 from .service import auth_service
 from .dependencies import get_current_user, get_current_user_optional

@@ -1,9 +1,9 @@
-"""Live quote, market tape and US company fundamentals for the Charts page (yfinance)."""
+"""Live quote and US company fundamentals for the Charts page (yfinance)."""
 
 import logging
 import math
 import re
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Optional
 
 from fastapi import APIRouter, HTTPException, Query
 
@@ -14,18 +14,7 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/market", tags=["market-live"])
 
-# label -> (yahoo symbol, display name, decimals)
-TAPE: Dict[str, Dict[str, Any]] = {
-    "SPX500": {"yahoo": "^GSPC", "name": "S&P 500", "dp": 2},
-    "NAS100": {"yahoo": "^NDX", "name": "Nasdaq 100", "dp": 2},
-    "USDINR": {"yahoo": "INR=X", "name": "USD / INR", "dp": 3},
-    "XAUUSD": {"yahoo": "GC=F", "name": "Gold", "dp": 2},
-    "USOIL": {"yahoo": "CL=F", "name": "WTI Crude", "dp": 2},
-    "BTCUSD": {"yahoo": "BTC-USD", "name": "Bitcoin", "dp": 0},
-}
-
 _TTL_QUOTE = 5
-_TTL_TAPE = 15
 _TTL_FUNDAMENTALS = 6 * 3600
 
 
@@ -93,29 +82,6 @@ async def get_quote(symbol: str = Query(...), market: str = Query("us")):
             raise HTTPException(status_code=404, detail=f"No quote found for {sym} ({market})") from exc
         raise
     return {"symbol": sym, "market": market, "stale": stale, **data}
-
-
-@router.get("/tape")
-async def get_tape():
-    """Live cross-asset tape: index, FX, gold, oil and bitcoin."""
-
-    def one(label: str) -> Dict[str, Any]:
-        meta = TAPE[label]
-        q = _fast_quote(meta["yahoo"])
-        row: Dict[str, Any] = {"label": label, "name": meta["name"], "dp": meta["dp"]}
-        if q and q["price"] is not None and q["prevClose"]:
-            row["price"] = q["price"]
-            row["changePct"] = (q["price"] - q["prevClose"]) / q["prevClose"] * 100
-        return row
-
-    def fetch() -> List[Dict[str, Any]]:
-        rows = [one(k) for k in TAPE]
-        if not any("price" in r for r in rows):
-            raise LookupError("tape unavailable")
-        return rows
-
-    rows, stale = await _cached(("tape",), _TTL_TAPE, fetch)
-    return {"stale": stale, "items": [r for r in rows if "price" in r]}
 
 
 # ---------------------------------------------------------------------------

@@ -47,6 +47,7 @@ VIX = "^VIX"
 MACRO: Dict[str, str] = {
     "US 10Y yield": "^TNX",
     "US dollar index": "DX-Y.NYB",
+    "USDINR": "INR=X",
     "Gold": "GC=F",
     "WTI crude": "CL=F",
     "Bitcoin": "BTC-USD",

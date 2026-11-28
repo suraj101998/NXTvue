@@ -67,10 +67,6 @@ def _sk(name: str, market: str) -> Any:
     return ds.skill(name, market)
 
 
-def _fail(exc: Exception, status: int = 502) -> HTTPException:
-    return HTTPException(status_code=status, detail=str(exc) or exc.__class__.__name__)
-
-
 async def _run(key: Tuple, ttl: int, fn, *args) -> Tuple[Any, bool]:
     """Cached blocking call. Skill errors become 502 with the skill's own message."""
     try:

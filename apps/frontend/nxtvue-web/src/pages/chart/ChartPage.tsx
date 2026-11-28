@@ -9,7 +9,6 @@ import {
   fetchNews,
   fetchScan,
   fetchSetups,
-  fetchTape,
   fetchTimeMachine,
   fetchTrade,
   fetchUsFundamentals,
@@ -68,7 +67,6 @@ export function ChartPage() {
 
   // ── Live data ────────────────────────────────────────────────────────────
   const quote = usePolled(h ? `quote:${mkt}:${sym}` : null, (s) => fetchLiveQuote(sym, mkt, s), 5_000)
-  const tape = usePolled('tape', fetchTape, 15_000)
   const viewKind = TFS[tf][0]
   const daily = usePack(h, 'A')
   const alt = usePack(h, viewKind === 'A' ? null : viewKind)
@@ -145,31 +143,6 @@ export function ChartPage() {
   return (
     <div className="nxc" data-theme={theme}>
       <div className="mainw" id="top">
-        <div className="tick" aria-label="Market tape">
-          <div className="tk">
-            {[0, 1].flatMap((dup) =>
-              (tape.data?.items ?? []).map((t) => {
-                const up = (t.changePct ?? 0) >= 0
-                return (
-                  <div className="ti" key={`${dup}-${t.label}`} title={t.name}>
-                    <b>{t.label}</b>
-                    {t.price == null ? '—' : t.price.toLocaleString('en-US', { minimumFractionDigits: t.dp, maximumFractionDigits: t.dp })}
-                    <span className={up ? 'up' : 'dn'}>
-                      {t.changePct == null ? '' : `${up ? '+' : '−'}${Math.abs(t.changePct).toFixed(2)}%`}
-                    </span>
-                  </div>
-                )
-              }),
-            )}
-            {!tape.data && (
-              <div className="ti">
-                <b>MARKETS</b>
-                {tape.loading ? 'loading…' : 'tape unavailable'}
-              </div>
-            )}
-          </div>
-        </div>
-
         <section className="pn hd">
           <div className="hr1">
             <div className="hl">
@@ -189,7 +162,7 @@ export function ChartPage() {
               <div className="seg" role="group" aria-label="Market">
                 {(['india', 'us'] as const).map((m) => (
                   <button key={m} type="button" className={resolved.market === m ? 'on' : ''} aria-pressed={resolved.market === m} onClick={() => switchMarket(m)}>
-                    {m === 'india' ? 'India (NSE/BSE)' : 'US markets'}
+                    {m === 'india' ? 'India' : 'US'}
                   </button>
                 ))}
               </div>
@@ -308,7 +281,7 @@ function SymbolForm({ initial, market }: { initial: string; market: 'india' | 'u
       </label>
       <input id="chart-symbol" className="in" name="symbol" autoComplete="off" aria-label="Symbol" value={value} onChange={(e) => setValue(e.target.value)} />
       <button type="submit" className="btn p">
-        Load chart
+        View Chart
       </button>
     </form>
   )

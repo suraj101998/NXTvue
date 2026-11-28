@@ -1,4 +1,4 @@
-import { ReactNode, useState } from 'react'
+import { ReactNode, useLayoutEffect, useState } from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
 import { Header } from './Header'
 import { SiteFooter } from './SiteFooter'
@@ -24,6 +24,12 @@ export function AppShell({ className, hideHeader = false, children }: AppShellPr
   const [navAction, setNavAction] = useState<NavAction | null>(null)
   const path = location.pathname
   const isDashboard = path === '/dashboard' || path === '/'
+
+  // A new page opens at the top, not at the scroll position of the page before it. In-page #links keep their own target.
+  useLayoutEffect(() => {
+    if (!location.hash) window.scrollTo({ top: 0, left: 0, behavior: 'instant' })
+  }, [path, location.hash])
+
   const isChart = path === '/chart' || path.startsWith('/chart/')
 
   return (

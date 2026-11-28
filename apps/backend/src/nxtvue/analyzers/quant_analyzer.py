@@ -475,6 +475,3 @@ class QuantAnalyzer:
 
 
 quant_analyzer = QuantAnalyzer()
-# Backward compatibility alias
-QuantEngine = QuantAnalyzer
-quant_engine = quant_analyzer
