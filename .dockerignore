@@ -1,0 +1,15 @@
+**/node_modules
+**/.venv
+**/__pycache__
+**/.env
+**/.env.*
+apps/frontend
+apps/backend/data
+apps/backend/reports
+apps/backend/holdings.xlsx
+apps/backend/.pytest_cache
+apps/backend/.ruff_cache
+.git
+docs
+node_modules
+trader/state

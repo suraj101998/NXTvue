@@ -37,7 +37,7 @@ logger = logging.getLogger(__name__)
 TOKEN_URL = "https://mcp.indmoney.com/token"
 REFRESH_BUFFER_SECONDS = 300   # refresh 5 min before actual expiry
 KEEP_ALIVE_WINDOW_SECONDS = 900  # background job renews when less than 15 min is left
-TOKEN_FILE = Path(__file__).parents[3] / "data" / "indmoney_tokens.json"
+TOKEN_FILE = Path(os.environ.get("NXTVUE_DATA_DIR") or Path(__file__).parents[3] / "data") / "indmoney_tokens.json"
 
 REAUTH_CODE = "indmoney_reauth_required"
 

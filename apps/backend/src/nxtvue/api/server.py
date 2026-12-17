@@ -37,6 +37,7 @@ from .india_data import router as india_router
 from .us_data import router as us_router
 from .us_pulse import router as us_pulse_router
 from .trader_desk import router as desk_router
+from .gate import GateMiddleware, router as gate_router
 
 logger = logging.getLogger(__name__)
 
@@ -63,11 +64,15 @@ app = FastAPI(
 # CORS for frontend
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173", "http://localhost:3000"],
+    allow_origins=["http://localhost:5173", "http://localhost:3000"]
+    + [o.strip() for o in os.environ.get("CORS_ORIGINS", "").split(",") if o.strip()],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# Shared-secret gate (inactive unless APP_ACCESS_KEY is set); added last so it runs first
+app.include_router(gate_router, prefix="/api/v1")
 
 # Include auth router
 app.include_router(auth_router, prefix="/api/v1")
@@ -78,6 +83,7 @@ app.include_router(india_router, prefix="/api/v1")
 app.include_router(us_router, prefix="/api/v1")
 app.include_router(us_pulse_router, prefix="/api/v1")
 app.include_router(desk_router, prefix="/api/v1")
+app.add_middleware(GateMiddleware)
 
 # ---------------------------------------------------------------------------
 # In-memory cache for live indices (avoids hammering yfinance on every request)

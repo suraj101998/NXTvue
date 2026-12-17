@@ -13,9 +13,9 @@ from .models import (
     PortfolioIntelligenceResponse
 )
 
-# Data directory
-DATA_DIR = Path("/Users/surajchakraborty/git/StocksAgent/apps/backend/data")
-DATA_DIR.mkdir(exist_ok=True)
+# Data directory (apps/backend/data by default; NXTVUE_DATA_DIR overrides it)
+DATA_DIR = Path(os.environ.get("NXTVUE_DATA_DIR") or Path(__file__).resolve().parents[3] / "data")
+DATA_DIR.mkdir(parents=True, exist_ok=True)
 
 PORTFOLIO_FILE = DATA_DIR / "portfolio.json"
 WATCHLIST_FILE = DATA_DIR / "watchlist.json"

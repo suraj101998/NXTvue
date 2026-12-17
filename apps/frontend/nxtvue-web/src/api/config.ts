@@ -13,11 +13,11 @@ function getEnvConfig(): EnvConfig {
   const isDev = mode === 'development'
 
   // Vite exposes env vars prefixed with VITE_
-  const apiBaseUrl = import.meta.env.VITE_API_BASE_URL ||
-    (isDev ? '' : '/api') // Empty string in dev uses Vite proxy
+  // Request paths already start with /api/v1, so the default base is same-origin ('').
+  // Dev uses the Vite proxy; production uses the Vercel rewrite in vercel.json.
+  const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || ''
 
-  const wsBaseUrl = import.meta.env.VITE_WS_BASE_URL ||
-    (isDev ? '' : '/api') // Empty string in dev uses Vite proxy
+  const wsBaseUrl = import.meta.env.VITE_WS_BASE_URL || ''
 
   return {
     apiBaseUrl,
