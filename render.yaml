@@ -13,6 +13,11 @@ services:
         value: https://nxtvue.vercel.app
       - key: SEC_USER_AGENT
         sync: false
+      # INDmoney sign-in returns through Vercel so the access-gate cookie travels with the callback
+      - key: INDMONEY_REDIRECT_URI
+        value: https://nxtvue.vercel.app/api/v1/indmoney/callback
+      - key: INDMONEY_FRONTEND_URL
+        value: https://nxtvue.vercel.app
       - key: BOB_API_KEY
         sync: false
       - key: GEMINI_API_KEY
