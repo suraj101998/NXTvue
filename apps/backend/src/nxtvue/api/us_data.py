@@ -127,6 +127,18 @@ def _date(ts: Any) -> Optional[str]:
 
 
 def _us_fundamentals(symbol: str) -> Dict[str, Any]:
+    """Yahoo first; SEC EDGAR when Yahoo has nothing (it refuses many datacenter IPs)."""
+    try:
+        return _yahoo_fundamentals(symbol)
+    except Exception as exc:
+        logger.info("Yahoo fundamentals unavailable for %s (%s); trying SEC EDGAR", symbol, exc)
+    from .us_sec import sec_fundamentals
+
+    q = _quote_blocking(symbol, "us")
+    return sec_fundamentals(symbol, q["price"] if q else None)
+
+
+def _yahoo_fundamentals(symbol: str) -> Dict[str, Any]:
     import yfinance as yf
 
     tk = yf.Ticker(symbol)
