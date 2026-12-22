@@ -31,10 +31,12 @@ export function AppShell({ className, hideHeader = false, children }: AppShellPr
   }, [path, location.hash])
 
   const isChart = path === '/chart' || path.startsWith('/chart/')
+  // The About page paints its own scene on the shell, so the footer sits on the same surface.
+  const isAbout = path === '/about'
 
   return (
     <NavActionContext.Provider value={{ action: navAction, setAction: setNavAction }}>
-      <div className={cn('min-h-screen', isDashboard ? 'dash-dark' : 'bg-bg-primary text-text-primary', isChart && 'chart-shell', className)}>
+      <div className={cn('min-h-screen', isDashboard ? 'dash-dark' : isAbout ? 'about-shell' : 'bg-bg-primary text-text-primary', isChart && 'chart-shell', className)}>
         {isDashboard && <DashBackdrop />}
         {isChart && <ChartBackdrop />}
         <OfflineBanner />

@@ -18,6 +18,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 import requests
 from fastapi import APIRouter, HTTPException, Query
 
+from .india_screener import fetch_screener_fundamentals
 from .market_gateway import _clean_symbol
 
 logger = logging.getLogger(__name__)
@@ -37,8 +38,20 @@ _TT_HEADERS = {
 }
 _TT_API = "https://api.tickertape.in"
 _TT_QUOTES = "https://quotes-api.tickertape.in/quotes"
-_NSE = "https://www.nseindia.com"
-_NSE_HEADERS = {"User-Agent": _UA, "Accept": "application/json", "Referer": f"{_NSE}/"}
+_NSE = "https://www.nseindia.in"  # nseindia.com now 301-redirects here
+_NSE_HEADERS = {"User-Agent": _UA, "Accept": "application/json, text/plain, */*", "Referer": f"{_NSE}/"}
+# NSE's CDN refuses the cookie warm-up unless it looks like a page load in a browser.
+_NSE_WARM_HEADERS = {
+    "User-Agent": _UA,
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "en-US,en;q=0.9",
+    "Accept-Encoding": "gzip, deflate, br",
+    "Connection": "keep-alive",
+    "Upgrade-Insecure-Requests": "1",
+    "Sec-Fetch-Dest": "document",
+    "Sec-Fetch-Mode": "navigate",
+    "Sec-Fetch-Site": "none",
+}
 
 _NIFTYINDICES_LIST_URL = "https://www.niftyindices.com/IndexConstituent"
 
@@ -324,13 +337,61 @@ def _tt_fundamentals(sid: str) -> Dict[str, Any]:
     return out
 
 
+def _merge_fundamentals(primary: Optional[Dict[str, Any]], backup: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+    """Primary (Screener) wins; any field it lacks is filled from the backup (Tickertape)."""
+    p, b = primary or {}, backup or {}
+    out: Dict[str, Any] = {
+        k: p.get(k) or b.get(k)
+        for k in ("name", "description", "sector", "industry", "isin", "marketCapLabel", "risk")
+    }
+    pr, br = p.get("ratios") or {}, b.get("ratios") or {}
+    out["ratios"] = {
+        k: pr[k] if pr.get(k) is not None else br.get(k)
+        for k in (
+            "marketCap", "pe", "industryPe", "pb", "industryPb", "eps", "roe", "beta",
+            "dividendYield", "industryDividendYield", "high52w", "low52w", "shareholders",
+            "roce", "faceValue",
+        )
+    }
+    out["quarters"] = p.get("quarters") or b.get("quarters") or []
+    # Screener-only extras: pass through when present, otherwise empty.
+    for k in ("pros", "cons", "indices", "peers", "announcements"):
+        out[k] = p.get(k) or []
+    out["growth"] = p.get("growth") or {}
+    out["shareholding"] = p.get("shareholding")
+    out["annual"] = p.get("annual") or {"pnl": [], "balance": [], "cashflow": []}
+    return out
+
+
 @router.get("/fundamentals/{symbol}")
 async def fundamentals(symbol: str):
-    """Company profile, key ratios and the last four quarters (amounts in INR crore)."""
+    """Company profile, key ratios and the last eight quarters (amounts in INR crore).
+
+    Screener.in is the primary source; Tickertape fills whatever it lacks (and covers
+    Screener outages). 404 only when neither knows the ticker.
+    """
     sym = _clean_symbol(symbol)
-    sid = (await _sid_for(sym))["sid"]
-    data, stale = await _cached(("fund", sid), _TTL_FUNDAMENTALS, lambda: _tt_fundamentals(sid))
-    return {"symbol": sym, "stale": stale, **data}
+
+    async def screener() -> Optional[Dict[str, Any]]:
+        try:
+            data, _ = await _cached(("fund-scr", sym), _TTL_FUNDAMENTALS, lambda: fetch_screener_fundamentals(sym) or {})
+            return data or None
+        except HTTPException:
+            return None
+
+    async def tickertape() -> Tuple[Optional[str], Optional[Dict[str, Any]], bool]:
+        try:
+            sid = (await _sid_for(sym))["sid"]
+            data, stale = await _cached(("fund", sid), _TTL_FUNDAMENTALS, lambda: _tt_fundamentals(sid))
+            return sid, data, stale
+        except HTTPException:
+            return None, None, False
+
+    scr, (sid, tt, stale) = await asyncio.gather(screener(), tickertape())
+    if not scr and not tt:
+        raise HTTPException(status_code=404, detail=f"No fundamentals found for {sym}")
+    logo = (scr or {}).get("logo") or (_LOGO_URL.format(sid=sid) if sid else None)
+    return {"symbol": sym, "stale": stale, "logo": logo, **_merge_fundamentals(scr, tt)}
 
 
 # ---------------------------------------------------------------------------
@@ -343,8 +404,9 @@ _nse_lock = threading.Lock()
 
 def _nse_warm() -> requests.Session:
     s = requests.Session()
+    s.headers.update(_NSE_WARM_HEADERS)
+    s.get(f"{_NSE}/", timeout=_TIMEOUT)  # sets the cookies NSE requires (the status itself is not checked)
     s.headers.update(_NSE_HEADERS)
-    s.get(f"{_NSE}/market-data/live-equity-market", timeout=_TIMEOUT)  # sets the cookies NSE requires
     return s
 
 

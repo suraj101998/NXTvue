@@ -1,524 +1,273 @@
-import { useEffect, useRef, useState } from 'react'
-import { motion } from 'framer-motion'
-import { Button } from '@/components/ui/Button'
-import { Card } from '@/components/ui/Card'
-import { Target, Zap, Shield, BarChart3, Brain, Users, Globe, Lightbulb } from 'lucide-react'
+import { lazy, Suspense, useEffect, useState, type CSSProperties } from 'react'
+import { Link } from 'react-router-dom'
+import { Target, Zap, Shield, Brain, Lightbulb, ArrowRight, ArrowDown, Check } from 'lucide-react'
+import './about.css'
+
+const NovaRobotCanvas = lazy(() => import('./NovaRobotCanvas'))
+
+const stats = [
+  { value: '15,000+', label: 'Assets Analyzed' },
+  { value: '47', label: 'Quant Models' },
+  { value: '200+', label: 'Institutional Clients' },
+  { value: '12', label: 'Countries' },
+]
+
+const values = [
+  {
+    icon: Lightbulb,
+    kicker: 'Interpret',
+    title: 'Intelligence Over Data',
+    desc: "We don't just show metrics, we interpret them. Every number has a narrative and every metric has a meaning you can act on.",
+    proof: 'Every metric ships with a plain-English reading',
+  },
+  {
+    icon: Target,
+    kicker: 'Measure',
+    title: 'Quantitative Rigor',
+    desc: 'Institutional-grade risk models, factor analysis and scenario analyzers sit behind every recommendation.',
+    proof: '47 models, one consistent method',
+  },
+  {
+    icon: Brain,
+    kicker: 'Explain',
+    title: 'AI That Explains',
+    desc: 'Not a chatbot, an analyst. NXTvue AI reads your portfolio the way a seasoned investment professional would.',
+    proof: 'Answers cite the numbers behind them',
+  },
+  {
+    icon: Shield,
+    kicker: 'Verify',
+    title: 'Trust Through Transparency',
+    desc: 'No black boxes. Every calculation is traceable and every assumption is documented, so trust is earned, not asked for.',
+    proof: 'Full audit trail on every figure',
+  },
+]
+
+const approach = [
+  {
+    icon: Brain,
+    step: 'Step 1',
+    kicker: 'Calculate',
+    badge: 'Python',
+    title: 'Quantitative Analyzer',
+    desc: 'Risk models, factor analysis, regime detection and scenario analyzers, all built in Python with institutional rigor.',
+    features: ['Sharpe, Sortino, VaR, CVaR', 'Factor models & regression', 'Monte Carlo simulations', 'Regime detection'],
+  },
+  {
+    icon: Zap,
+    step: 'Step 2',
+    kicker: 'Interpret',
+    badge: 'AI',
+    title: 'AI Interpretation',
+    desc: 'NXTvue AI analyzes your portfolio like an analyst: what happened, why it matters, and what to watch next.',
+    features: ['Contextual narratives', 'Risk explanations', 'Scenario interpretations', 'Actionable insights'],
+  },
+  {
+    icon: Shield,
+    step: 'Step 3',
+    kicker: 'Verify',
+    badge: 'Audit',
+    title: 'Trust & Transparency',
+    desc: 'Every number is traceable and every assumption documented. You always know how we reached a conclusion.',
+    features: ['Calculation audit trail', 'Data source attribution', 'Methodology docs', 'Confidence scores'],
+  },
+]
+
+const delay = (n: number) => ({ '--d': n }) as CSSProperties
+
+const prompts = [
+  "Explain my portfolio's downside risk.",
+  'Run a Monte Carlo on my holdings.',
+  'Why did my Sharpe ratio drop this month?',
+  'What is the market regime on NIFTY today?',
+]
+
+/** Types each prompt, holds, deletes it, then moves on. Shows a static line for reduced motion. */
+function useTyped(list: string[]) {
+  const [state, setState] = useState({ i: 0, n: 0 })
+  const reduced = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+  useEffect(() => {
+    if (reduced) return
+    let n = 0
+    let i = 0
+    let t: number
+    const step = (mode: 'type' | 'hold' | 'del') => {
+      const full = list[i].length
+      if (mode === 'type') {
+        n++
+        setState({ i, n })
+        t = window.setTimeout(() => step(n >= full ? 'hold' : 'type'), n >= full ? 0 : 38)
+      } else if (mode === 'hold') {
+        t = window.setTimeout(() => step('del'), 2600)
+      } else {
+        n = Math.max(0, n - 2)
+        setState({ i, n })
+        if (n === 0) {
+          i = (i + 1) % list.length
+          t = window.setTimeout(() => step('type'), 250)
+        } else t = window.setTimeout(() => step('del'), 14)
+      }
+    }
+    t = window.setTimeout(() => step('type'), 700)
+    return () => window.clearTimeout(t)
+  }, [list, reduced])
+
+  return reduced
+    ? { text: list[0], next: list[1], caret: false }
+    : { text: list[state.i].slice(0, state.n), next: list[(state.i + 1) % list.length], caret: true }
+}
 
 export function AboutPage() {
-  const maskContainerRef = useRef<HTMLDivElement>(null)
-  const spotlightHaloRef = useRef<HTMLDivElement>(null)
-  const particleCanvasRef = useRef<HTMLCanvasElement>(null)
-
-  const [targetX, setTargetX] = useState(window.innerWidth * 0.75)
-  const [targetY, setTargetY] = useState(window.innerHeight * 0.5)
-  const [currentX, setCurrentX] = useState(window.innerWidth * 0.75)
-  const [currentY, setCurrentY] = useState(window.innerHeight * 0.5)
-  const [isHovered, setIsHovered] = useState(false)
-  const spotlightRadius = 150
-
-  useEffect(() => {
-    function updateMask() {
-      if (!maskContainerRef.current || !spotlightHaloRef.current) return
-
-      const maskStyle = `radial-gradient(circle ${spotlightRadius}px at ${currentX}px ${currentY}px, black 0%, rgba(0,0,0,0.85) 45%, rgba(0,0,0,0.3) 70%, transparent 100%)`
-      maskContainerRef.current.style.maskImage = maskStyle
-      maskContainerRef.current.style.webkitMaskImage = maskStyle
-
-      spotlightHaloRef.current.style.left = `${currentX}px`
-      spotlightHaloRef.current.style.top = `${currentY}px`
-    }
-
-    function animateInteraction() {
-      const ease = isHovered ? 0.15 : 0.04
-
-      setCurrentX(prev => prev + (targetX - prev) * ease)
-      setCurrentY(prev => prev + (targetY - prev) * ease)
-
-      if (!isHovered) {
-        const time = Date.now() * 0.0012
-        const baseX = window.innerWidth * (window.innerWidth < 768 ? 0.5 : 0.75)
-        const baseY = window.innerHeight * 0.5
-
-        setTargetX(baseX + Math.cos(time) * 80)
-        setTargetY(baseY + Math.sin(time * 1.3) * 60)
-      }
-
-      updateMask()
-      requestAnimationFrame(animateInteraction)
-    }
-
-    function handleMouseMove(e: MouseEvent) {
-      setTargetX(e.clientX)
-      setTargetY(e.clientY)
-      setIsHovered(true)
-    }
-
-    function handleMouseLeave() {
-      setIsHovered(false)
-    }
-
-    function handleTouchMove(e: TouchEvent) {
-      if (e.touches.length > 0) {
-        setTargetX(e.touches[0].clientX)
-        setTargetY(e.touches[0].clientY)
-        setIsHovered(true)
-      }
-    }
-
-    function handleTouchEnd() {
-      setIsHovered(false)
-    }
-
-    document.body.addEventListener('mousemove', handleMouseMove)
-    document.body.addEventListener('mouseleave', handleMouseLeave)
-    document.body.addEventListener('touchmove', handleTouchMove, { passive: true })
-    document.body.addEventListener('touchend', handleTouchEnd)
-
-    animateInteraction()
-
-    return () => {
-      document.body.removeEventListener('mousemove', handleMouseMove)
-      document.body.removeEventListener('mouseleave', handleMouseLeave)
-      document.body.removeEventListener('touchmove', handleTouchMove)
-      document.body.removeEventListener('touchend', handleTouchEnd)
-    }
-  }, [isHovered])
-
-  // Particle System
-  useEffect(() => {
-    const canvas = particleCanvasRef.current
-    if (!canvas) return
-    const ctx = canvas.getContext('2d')
-    if (!ctx) return
-
-    interface IParticle {
-      x: number
-      y: number
-      size: number
-      speedX: number
-      speedY: number
-      opacity: number
-      update: () => void
-      draw: () => void
-    }
-
-    let particles: IParticle[] = []
-    const particleCount = window.innerWidth < 768 ? 25 : 50
-
-    function resizeCanvas() {
-      if (!canvas) return
-      canvas.width = window.innerWidth
-      canvas.height = window.innerHeight
-    }
-
-    window.addEventListener('resize', resizeCanvas)
-    resizeCanvas()
-
-    class ParticleImpl implements IParticle {
-      x: number
-      y: number
-      size: number
-      speedX: number
-      speedY: number
-      opacity: number
-
-      constructor() {
-        const w = canvas ? canvas.width : window.innerWidth
-        const h = canvas ? canvas.height : window.innerHeight
-        this.x = Math.random() * w
-        this.y = Math.random() * h
-        this.size = Math.random() * 1.5 + 0.5
-        this.speedX = Math.random() * 0.4 - 0.2
-        this.speedY = Math.random() * -0.6 - 0.1
-        this.opacity = Math.random() * 0.5 + 0.1
-      }
-
-      update() {
-        const w = canvas ? canvas.width : window.innerWidth
-        const h = canvas ? canvas.height : window.innerHeight
-        this.x += this.speedX
-        this.y += this.speedY
-
-        if (this.y < 0) {
-          this.y = h
-          this.x = Math.random() * w
-        }
-        if (this.x > w) this.x = 0
-        if (this.x < 0) this.x = w
-      }
-
-      draw() {
-        if (!ctx) return
-        ctx.beginPath()
-        ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2)
-        ctx.fillStyle = `rgba(5, 150, 105, ${this.opacity})`
-        ctx.shadowBlur = 10
-        ctx.shadowColor = '#059669'
-        ctx.fill()
-        ctx.shadowBlur = 0
-      }
-    }
-
-    function initParticles() {
-      particles = []
-      for (let i = 0; i < particleCount; i++) {
-        particles.push(new ParticleImpl())
-      }
-    }
-
-    function animateParticles() {
-      if (!ctx || !canvas) return
-      ctx.clearRect(0, 0, canvas.width, canvas.height)
-      for (let i = 0; i < particles.length; i++) {
-        particles[i].update()
-        particles[i].draw()
-      }
-      requestAnimationFrame(animateParticles)
-    }
-
-    initParticles()
-    animateParticles()
-
-    return () => {
-      window.removeEventListener('resize', resizeCanvas)
-    }
-  }, [])
-
-  const stats = [
-    { label: 'Assets Analyzed', value: '15,000+', icon: BarChart3 },
-    { label: 'Quant Models', value: '47', icon: Brain },
-    { label: 'Institutional Clients', value: '200+', icon: Users },
-    { label: 'Countries', value: '12', icon: Globe },
-  ]
-
-  const values = [
-    {
-      number: '01',
-      title: 'Intelligence Over Data',
-      desc: 'We don\'t just show metrics. We interpret them. Every number has a narrative. Every metric has meaning.',
-      icon: Lightbulb,
-    },
-    {
-      number: '02',
-      title: 'Quantitative Rigor',
-      desc: 'Institutional-grade risk models, factor analysis, and scenario analyzers powering every recommendation.',
-      icon: Target,
-    },
-    {
-      number: '03',
-      title: 'AI That Explains',
-      desc: 'Not a chatbot. An analyst. NXTvue AI interprets your portfolio like a seasoned investment professional.',
-      icon: Brain,
-    },
-    {
-      number: '04',
-      title: 'Trust Through Transparency',
-      desc: 'No black boxes. Every calculation is traceable. Every assumption is documented. Your trust is earned.',
-      icon: Shield,
-    },
-  ]
-
-  const team = [
-    { name: 'Dr. Arjun Mehta', role: 'Chief Quantitative Officer', background: 'Ex-Goldman Sachs, PhD Financial Mathematics' },
-    { name: 'Priya Sharma', role: 'Head of AI Research', background: 'Ex-Google DeepMind, ML Systems' },
-    { name: 'Rajesh Kumar', role: 'Chief Technology Officer', background: 'Ex-Microsoft Azure, Distributed Systems' },
-    { name: 'Anjali Patel', role: 'Head of Product', background: 'Ex-BlackRock, Investment Platforms' },
-  ]
+  const typed = useTyped(prompts)
 
   return (
-    <div className="relative bg-slate-50 dark:bg-bg-primary text-slate-900 dark:text-slate-100" style={{ minHeight: 'calc(100vh - var(--nav-h))' }}>
-      {/* Background Layers */}
-      <img
-        src="https://strvid.nyc3.cdn.digitaloceanspaces.com/motionsite/statu-image.png"
-        alt="Classical Statue Base"
-        className="fixed inset-0 w-full h-full object-cover z-0 opacity-20 dark:opacity-25 dark:invert"
-        style={{ objectPosition: window.innerWidth < 768 ? '50% center' : '85% center' }}
-      />
+    <div className="ab">
+      {/* One fixed canvas behind the whole page: the robot turns toward you as you scroll */}
+      <Suspense fallback={null}>
+        <NovaRobotCanvas />
+      </Suspense>
 
-      {/* Reveal Mask Layer */}
-      <div
-        ref={maskContainerRef}
-        className="fixed inset-0 w-full h-full z-10 pointer-events-none opacity-50"
-        style={{
-          maskImage: `radial-gradient(circle ${spotlightRadius}px at ${currentX}px ${currentY}px, black 0%, rgba(0,0,0,0.85) 45%, rgba(0,0,0,0.3) 70%, transparent 100%)`,
-          WebkitMaskImage: `radial-gradient(circle ${spotlightRadius}px at ${currentX}px ${currentY}px, black 0%, rgba(0,0,0,0.85) 45%, rgba(0,0,0,0.3) 70%, transparent 100%)`,
-        }}
-      >
-        <img
-          src="https://strvid.nyc3.cdn.digitaloceanspaces.com/motionsite/statu-image-hover.png"
-          alt="Cyber Statue Glow"
-          className="w-full h-full object-cover"
-          style={{ objectPosition: window.innerWidth < 768 ? '50% center' : '85% center' }}
-        />
-      </div>
-
-      {/* Spotlight Halo Ring */}
-      <div
-        ref={spotlightHaloRef}
-        className="fixed z-20 pointer-events-none"
-        style={{
-          left: `${currentX}px`,
-          top: `${currentY}px`,
-          transform: 'translate(-50%, -50%)',
-          width: `${spotlightRadius * 2}px`,
-          height: `${spotlightRadius * 2}px`,
-          border: '2px solid rgba(5, 150, 105, 0.35)',
-          borderRadius: '50%',
-          boxShadow: '0 0 24px rgba(5, 150, 105, 0.15)',
-        }}
-      />
-
-      {/* Particle Canvas */}
-      <canvas
-        ref={particleCanvasRef}
-        className="fixed inset-0 z-20 pointer-events-none"
-      />
-
-      {/* Foreground Content */}
-      <div className="relative z-30 flex flex-col justify-between p-6 md:p-10 pointer-events-none" style={{ minHeight: 'calc(100vh - var(--nav-h))' }}>
-        {/* Main Content */}
-        <main className="flex-1 flex flex-col justify-center pointer-events-none mt-10 md:mt-0">
-          <div className="w-full lg:w-[60%] xl:w-[55%] pointer-events-auto space-y-6">
-            {/* Badge */}
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.6 }}
-              className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white dark:bg-[#151517] border border-emerald-200 dark:border-emerald-400/30 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold uppercase tracking-widest"
-            >
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-              Investment Intelligence Platform
-            </motion.div>
-
-            {/* Headline */}
-            <motion.div
-              initial={{ opacity: 0, y: 30 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.6, delay: 0.1 }}
-              className="space-y-1"
-            >
-              <h1 className="font-heading text-4xl sm:text-5xl lg:text-6xl xl:text-7xl font-bold text-slate-900 dark:text-slate-100 leading-[1.1] tracking-tight ">
-                BUILDING THE FUTURE<br />OF <span className="text-transparent bg-clip-text bg-gradient-to-r from-emerald-500 to-emerald-700 dark:from-emerald-300 dark:to-emerald-500">INVESTMENT INTELLIGENCE</span>
-              </h1>
-            </motion.div>
-
-            {/* Paragraph */}
-            <motion.p
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.6, delay: 0.2 }}
-              className="text-base sm:text-lg font-normal text-slate-600 dark:text-slate-300 tracking-wide max-w-2xl leading-relaxed "
-            >
-              Bridging institutional quantitative finance with modern AI to create investment intelligence that's powerful underneath, simple on the surface. NXTvue transforms complex financial data into clear, actionable insights.
-            </motion.p>
-
-            {/* Stats */}
-            <motion.div
-              initial={{ opacity: 0, y: 30 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.6, delay: 0.3 }}
-              className="grid grid-cols-2 gap-4 max-w-xl pt-4"
-            >
-              {stats.map((stat, i) => (
-                <Card key={i} variant="default" padding="md" className="bg-white dark:bg-[#151517] border-slate-200 dark:border-white/10 shadow-sm hover:border-emerald-300 transition duration-500 group">
-                  <div className="flex items-center gap-3 mb-2">
-                    <div className="w-10 h-10 rounded-lg bg-emerald-100 dark:bg-emerald-500/20 flex items-center justify-center">
-                      <stat.icon className="w-5 h-5 text-emerald-700 dark:text-emerald-300" />
-                    </div>
-                    <div>
-                      <p className="font-heading text-2xl font-bold text-slate-900 dark:text-slate-100">{stat.value}</p>
-                      <p className="text-xs text-slate-500 dark:text-slate-400 uppercase tracking-wider">{stat.label}</p>
-                    </div>
-                  </div>
-                </Card>
-              ))}
-            </motion.div>
-
-            {/* CTA Buttons */}
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.6, delay: 0.4 }}
-              className="flex flex-wrap items-center gap-5 pt-4"
-            >
-              <Button variant="primary" className="px-6 py-3 rounded-full text-base">
-                Explore Platform
-              </Button>
-              <Button variant="outline" className="gap-2 px-6 py-3 rounded-full">
-                Read Our Story
-              </Button>
-            </motion.div>
-          </div>
-        </main>
-
-        {/* Footer */}
-        <div className="flex flex-col md:flex-row items-center md:items-end justify-between pointer-events-auto gap-6">
-          <div className="flex items-center gap-4">
-            <a href="#" className="text-slate-500 dark:text-slate-400 hover:text-emerald-700 transition"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"/></svg></a>
-            <a href="#" className="text-slate-500 dark:text-slate-400 hover:text-emerald-700 transition"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zM12 0C8.741 0 8.333.014 7.053.072 2.695.272.273 2.69.073 7.052.014 8.333 0 8.741 0 12c0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98C8.333 23.986 8.741 24 12 24c3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.057-1.266.07-1.645.07-4.85 0-3.259-.014-3.667-.072-4.947-.198-4.354-2.617-6.78-6.979-6.98C15.667.014 15.259 0 12 0zm0 5.838a6.162 6.162 0 1 0 0 12.324 6.162 6.162 0 0 0 0-12.324zM12 16a4 4 0 1 1 0-8 4 4 0 0 1 0 8zm6.406-11.845a1.44 1.44 0 1 0 0 2.881 1.44 1.44 0 0 0 0-2.881z"/></svg></a>
-            <a href="#" className="text-slate-500 dark:text-slate-400 hover:text-emerald-700 transition"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M23 3a10.9 10.9 0 0 1-3.14 1.53 4.48 4.48 0 0 0-7.86 3v1A10.66 10.66 0 0 1 3 4s-4 9 5 13a11.64 11.64 0 0 1-7 2c9 5 20 0 20-11.5a4.5 4.5 0 0 0-.08-.83A7.72 7.72 0 0 0 23 3z"/></svg></a>
-            <a href="#" className="text-slate-500 dark:text-slate-400 hover:text-emerald-700 transition"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></a>
-          </div>
-
-          <div className="hidden md:flex flex-col items-center gap-2">
-            <span className="text-[10px] font-mono text-emerald-700 dark:text-emerald-300 tracking-widest uppercase">Scroll</span>
-            <div className="w-[22px] h-[36px] rounded-full border-2 border-slate-300 dark:border-white/20 flex justify-center p-1">
-              <div className="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-bounce"></div>
-            </div>
-          </div>
-
-          <div className="font-mono text-xs text-emerald-700 dark:text-emerald-300 flex items-center gap-2 bg-white dark:bg-[#151517] px-3 py-1.5 rounded border border-emerald-200 dark:border-emerald-400/30">
-            <span className="animate-pulse">●</span> MASK ACTIVE
-          </div>
+      {/* Hero: full-bleed 3D robot with the Chainmind layout */}
+      <section className="ab-hero" aria-labelledby="ab-title">
+        <div className="ab-guides" aria-hidden="true">
+          <i />
+          <i />
+          <i />
         </div>
-      </div>
 
-      {/* Values Section */}
-      <section id="values" className="relative z-30 py-24 px-6 md:px-10">
-        <div className="max-w-[1400px] mx-auto">
-          <motion.div
-            initial={{ opacity: 0, y: 30 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            className="text-center mb-16"
-          >
-            <span className="text-emerald-700 dark:text-emerald-300 text-xs font-mono uppercase tracking-widest">Our Principles</span>
-            <h2 className="font-heading text-4xl md:text-5xl font-bold text-slate-900 dark:text-slate-100 mt-4 mb-6">What We Believe</h2>
-            <p className="text-slate-600 dark:text-slate-300 max-w-2xl mx-auto text-lg">Four principles that guide every decision we make.</p>
-          </motion.div>
+        <div className="ab-prompt ab-in" style={delay(2)} aria-hidden="true">
+          <span className="ab-prompt-tab">&ldquo;</span>
+          <div className="ab-prompt-box">
+            {typed.text}
+            {typed.caret && <span className="ab-caret" />}
+          </div>
+          <div className="ab-prompt-next">{typed.next}</div>
+        </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-            {values.map((value, i) => (
-              <motion.div
-                key={i}
-                initial={{ opacity: 0, y: 30 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ duration: 0.5, delay: 0.1 * i }}
-                className="group"
-              >
-                <Card variant="strong" padding="lg" className="h-full bg-white dark:bg-[#151517] border-slate-200 dark:border-white/10 shadow-sm hover:border-emerald-300 transition duration-500">
-                  <div className="flex items-start gap-4">
-                    <div className="flex-shrink-0 w-12 h-12 rounded-xl bg-emerald-100 dark:bg-emerald-500/20 flex items-center justify-center group-hover:bg-emerald-200 transition-colors">
-                      <value.icon className="w-6 h-6 text-emerald-700 dark:text-emerald-300" />
-                    </div>
-                    <div>
-                      <span className="font-mono text-emerald-700 dark:text-emerald-300 text-lg font-bold">{value.number}</span>
-                      <h3 className="font-heading text-xl font-semibold text-slate-900 dark:text-slate-100 mt-2 mb-2">{value.title}</h3>
-                      <p className="text-slate-600 dark:text-slate-300">{value.desc}</p>
-                    </div>
-                  </div>
-                </Card>
-              </motion.div>
-            ))}
+        <ul className="ab-feats ab-in" style={delay(3)}>
+          <li><span>Portfolio Analysis</span></li>
+          <li><span>Risk Models</span></li>
+          <li><span>AI Interpretation</span></li>
+          <li><span>And Much More</span></li>
+        </ul>
+
+        <div className="ab-hero-title ab-in" style={delay(1)}>
+          <span className="ab-eyebrow ab-mono">
+            <i aria-hidden="true" />
+            Investment Intelligence Platform
+          </span>
+          <h1 id="ab-title" className="ab-h1">
+            <span className="ab-kicker">Building the future of</span>
+            <span className="ab-line ab-line--cut">Investment</span>
+            <span className="ab-line"><span className="ab-serif">Intelligence</span></span>
+          </h1>
+        </div>
+
+        <div className="ab-hero-sub ab-in" style={delay(4)}>
+          <p className="ab-lede">
+            Bridging institutional quantitative finance with modern AI to create investment intelligence that's
+            powerful underneath, simple on the surface. NXTvue transforms complex financial data into clear,
+            actionable insights.
+          </p>
+          <div className="ab-actions">
+            <Link to="/dashboard" className="ab-btn ab-btn--solid">
+              Explore Platform
+              <span className="ab-btn-arrow" aria-hidden="true">
+                <ArrowRight size={16} />
+              </span>
+            </Link>
+            <a href="#approach" className="ab-btn ab-btn--line">
+              Read Our Story
+              <ArrowDown size={16} aria-hidden="true" />
+            </a>
           </div>
         </div>
       </section>
 
-      {/* Team Section */}
-      <section id="team" className="relative z-30 py-24 px-6 md:px-10 bg-white/70 dark:bg-white/[0.03]">
-        <div className="max-w-[1400px] mx-auto">
-          <motion.div
-            initial={{ opacity: 0, y: 30 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            className="text-center mb-16"
-          >
-            <span className="text-emerald-700 dark:text-emerald-300 text-xs font-mono uppercase tracking-widest">Leadership</span>
-            <h2 className="font-heading text-4xl md:text-5xl font-bold text-slate-900 dark:text-slate-100 mt-4 mb-6">The Minds Behind NXTvue</h2>
-            <p className="text-slate-600 dark:text-slate-300 max-w-2xl mx-auto text-lg">Deep expertise across quantitative finance, AI research, and institutional technology.</p>
-          </motion.div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-            {team.map((member, i) => (
-              <motion.div
-                key={i}
-                initial={{ opacity: 0, y: 30 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ duration: 0.5, delay: 0.1 * i }}
-              >
-                <Card variant="default" padding="lg" className="bg-white dark:bg-[#151517] border-slate-200 dark:border-white/10 shadow-sm text-center group">
-                  <div className="w-24 h-24 rounded-full bg-gradient-to-br from-emerald-100 dark:from-emerald-500/20 to-emerald-200 mx-auto mb-4 flex items-center justify-center border border-emerald-300 dark:border-emerald-400/40 group-hover:border-emerald-500 transition-colors">
-                    <span className="font-heading text-2xl font-bold text-slate-900 dark:text-slate-100">{member.name.charAt(0)}{member.name.split(' ')[1]?.charAt(0) || ''}</span>
-                  </div>
-                  <h3 className="font-heading text-lg font-semibold text-slate-900 dark:text-slate-100">{member.name}</h3>
-                  <p className="text-emerald-700 dark:text-emerald-300 text-sm font-medium mb-2">{member.role}</p>
-                  <p className="text-slate-500 dark:text-slate-400 text-xs">{member.background}</p>
-                </Card>
-              </motion.div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Approach Section */}
-      <section id="approach" className="relative z-30 py-24 px-6 md:px-10">
-        <div className="max-w-[1400px] mx-auto">
-          <motion.div
-            initial={{ opacity: 0, y: 30 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            className="text-center mb-16"
-          >
-            <span className="text-emerald-700 dark:text-emerald-300 text-xs font-mono uppercase tracking-widest">Our Methodology</span>
-            <h2 className="font-heading text-4xl md:text-5xl font-bold text-slate-900 dark:text-slate-100 mt-4 mb-6">How We Build Intelligence</h2>
-            <p className="text-slate-600 dark:text-slate-300 max-w-2xl mx-auto text-lg">Python calculates. AI interprets. This principle guides everything.</p>
-          </motion.div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {[
-              { icon: Brain, title: 'Quantitative Analyzer', desc: 'Risk models, factor analysis, regime detection, scenario analyzers — all built in Python with institutional rigor.', features: ['Sharpe, Sortino, VaR, CVaR', 'Factor models & regression', 'Monte Carlo simulations', 'Regime detection'] },
-              { icon: Zap, title: 'AI Interpretation', desc: 'NXTvue AI doesn\'t just chat. It analyzes your portfolio like an analyst — explaining what happened, why it matters, and what to watch.', features: ['Contextual narratives', 'Risk explanations', 'Scenario interpretations', 'Actionable insights'] },
-              { icon: Shield, title: 'Trust & Transparency', desc: 'Every number is traceable. Every assumption documented. No black boxes. You always know how we reached our conclusions.', features: ['Calculation audit trail', 'Data source attribution', 'Methodology docs', 'Confidence scores'] },
-            ].map((item, i) => (
-              <motion.div
-                key={i}
-                initial={{ opacity: 0, y: 30 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ duration: 0.5, delay: 0.1 * i }}
-              >
-                <Card variant="strong" padding="lg" className="h-full bg-white dark:bg-[#151517] border-slate-200 dark:border-white/10 shadow-sm hover:border-emerald-300 transition duration-500">
-                  <div className="w-12 h-12 rounded-xl bg-emerald-100 dark:bg-emerald-500/20 flex items-center justify-center mb-6">
-                    <item.icon className="w-6 h-6 text-emerald-700 dark:text-emerald-300" />
-                  </div>
-                  <h3 className="font-heading text-xl font-semibold text-slate-900 dark:text-slate-100 mb-3">{item.title}</h3>
-                  <p className="text-slate-600 dark:text-slate-300 mb-6">{item.desc}</p>
-                  <ul className="space-y-2">
-                    {item.features.map((feature, j) => (
-                      <li key={j} className="flex items-center gap-2 text-slate-600 dark:text-slate-300 text-sm">
-                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                        {feature}
-                      </li>
-                    ))}
-                  </ul>
-                </Card>
-              </motion.div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* CTA Section */}
-      <section className="relative z-30 py-24 px-6 md:px-10">
-        <div className="max-w-[1400px] mx-auto text-center">
-          <motion.div
-            initial={{ opacity: 0, y: 30 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-          >
-            <Card variant="premium" padding="lg" className="max-w-3xl mx-auto">
-              <h2 className="font-heading text-3xl md:text-4xl font-bold text-slate-900 dark:text-slate-100 mb-6">Ready to Experience Institutional Intelligence?</h2>
-              <p className="text-slate-600 dark:text-slate-300 text-lg mb-8">Join thousands of investors who trust NXTvue for their investment decisions.</p>
-              <div className="flex flex-col sm:flex-row gap-4 justify-center">
-                <Button variant="primary" size="lg">
-                  Start Free Trial
-                </Button>
-                <Button variant="outline" size="lg">Schedule Demo</Button>
+      <div className="ab-strip">
+        <div className="ab-wrap">
+          <dl className="ab-stats">
+            {stats.map((s) => (
+              <div className="ab-stat" key={s.label}>
+                <dd>{s.value}</dd>
+                <dt>{s.label}</dt>
               </div>
-            </Card>
-          </motion.div>
+            ))}
+          </dl>
+        </div>
+      </div>
+
+      {/* Values */}
+      <section id="values" className="ab-section">
+        <div className="ab-wrap">
+          <div className="ab-head">
+            <div>
+              <span className="ab-tag">Our Principles</span>
+              <h2 className="ab-h2">What We Believe</h2>
+            </div>
+            <p>Four principles that guide every decision we make.</p>
+          </div>
+          <div className="ab-grid-4">
+            {values.map((v) => (
+              <article className="ab-card ab-card--value" key={v.title}>
+                <v.icon className="ab-mark" size={168} strokeWidth={1} aria-hidden="true" />
+                <header className="ab-card-top">
+                  <span className="ab-icon">
+                    <v.icon size={22} aria-hidden="true" />
+                  </span>
+                  <span className="ab-kick">{v.kicker}</span>
+                </header>
+                <h3>{v.title}</h3>
+                <p>{v.desc}</p>
+                <footer className="ab-proof">
+                  <Check size={15} strokeWidth={2.6} aria-hidden="true" />
+                  {v.proof}
+                </footer>
+              </article>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Approach */}
+      <section id="approach" className="ab-section">
+        <div className="ab-wrap">
+          <div className="ab-head">
+            <div>
+              <span className="ab-tag">Our Methodology</span>
+              <h2 className="ab-h2">How We Build Intelligence</h2>
+            </div>
+            <p>Python calculates. AI interprets. This principle guides everything.</p>
+          </div>
+          <div className="ab-grid-3">
+            {approach.map((a) => (
+              <article className="ab-card ab-card--step" key={a.title}>
+                <a.icon className="ab-mark" size={168} strokeWidth={1} aria-hidden="true" />
+                <header className="ab-card-top">
+                  <span className="ab-icon">
+                    <a.icon size={22} aria-hidden="true" />
+                  </span>
+                  <span className="ab-kick">
+                    {a.step}
+                    <b aria-hidden="true">/</b>
+                    {a.kicker}
+                  </span>
+                  <span className="ab-badge">{a.badge}</span>
+                </header>
+                <h3>{a.title}</h3>
+                <p>{a.desc}</p>
+                <ul className="ab-chips">
+                  {a.features.map((f) => (
+                    <li key={f}>
+                      <Check size={13} strokeWidth={2.8} aria-hidden="true" />
+                      {f}
+                    </li>
+                  ))}
+                </ul>
+              </article>
+            ))}
+          </div>
         </div>
       </section>
     </div>

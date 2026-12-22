@@ -1,0 +1,97 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>IBM Price chart</title>
+<meta name="claude:search" content="Interactive stock price chart prototype with sample data. Switch time range, candles or line, overlays and indicators, see support and resistance prices, and hover for a crosshair price.">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eef0f5;--card:#fff;--ink:#141827;--mute:#687089;--line:#e7e9f0;--soft:#f3f4f8;--on:#fff;--good:#168a5b;--bad:#cc3d4a;--s20:#3563e9;--s50:#d07f24;--s200:#7c46e0;--fvg:#2788c7;color-scheme:light;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#04100f;--card:#0a1b19;--ink:#eafff9;--mute:#7fa59f;--line:#163330;--soft:#0f2623;--on:#1b3d38;--good:#2fd195;--bad:#ff6b76;--s20:#6f97ff;--s50:#ffb454;--s200:#b08cff;--fvg:#4cc3f0;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#04100f;--card:#0a1b19;--ink:#eafff9;--mute:#7fa59f;--line:#163330;--soft:#0f2623;--on:#1b3d38;--good:#2fd195;--bad:#ff6b76;--s20:#6f97ff;--s50:#ffb454;--s200:#b08cff;--fvg:#4cc3f0;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:13px 'Instrument Sans',system-ui,sans-serif;font-variant-numeric:tabular-nums;padding:20px}
+main{max-width:1160px;margin:auto;background:var(--card);border:1px solid var(--line);border-radius:20px;box-shadow:0 24px 60px -36px #0b102060}
+header,.bar,.keys{display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding:14px 22px}
+header{justify-content:space-between;padding-top:22px}
+h1{font-size:13px;color:var(--mute);font-weight:500;margin:0}
+#px{font-size:40px;font-weight:600;letter-spacing:-.03em;margin-right:12px}
+#chg{font-weight:600;font-size:14px}
+.bar{border-block:1px solid var(--line);padding-block:10px}
+.seg{display:flex;position:relative;background:var(--soft);border-radius:11px;padding:3px;max-width:100%;overflow-x:auto}
+.seg i{position:absolute;top:3px;bottom:3px;left:0;background:var(--on);border-radius:8px;box-shadow:0 1px 4px #0002;transition:.28s cubic-bezier(.3,.8,.2,1)}
+button{font-family:inherit;font-weight:600;font-size:12.5px;color:var(--mute);background:none;border:0;border-radius:8px;height:32px;padding:0 11px;cursor:pointer;position:relative;display:inline-flex;align-items:center;gap:7px;white-space:nowrap;transition:color .15s,background .15s}
+button:hover{color:var(--ink)}button:focus-visible{outline:2px solid var(--s20);outline-offset:1px}
+button[aria-pressed=true]{color:var(--ink)}
+.chip[aria-pressed=true]{background:var(--soft)}
+.chip b{width:8px;height:8px;border-radius:3px;border:1.5px solid var(--c)}.chip[aria-pressed=true] b{background:var(--c)}
+svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.grow{flex:1}.keys{min-height:44px;color:var(--mute);gap:6px 16px;padding-block:10px}.keys span{color:var(--ink);font-weight:600;margin-left:4px}
+#wrap{padding:14px 12px}canvas{display:block;width:100%;touch-action:pan-y;cursor:crosshair}
+footer{padding:0 22px 18px;color:var(--mute);font-size:12px}
+@media(max-width:600px){body{padding:8px}#px{font-size:32px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body><main>
+<header><div><h1>IBM Price chart</h1><span id="px"></span><span id="chg"></span></div><div class="seg" id="range" aria-label="Time range"></div></header>
+<div class="bar"><div class="seg" id="type" aria-label="Chart type"></div><span id="chips"></span></div>
+<div id="wrap"><canvas id="c" aria-label="Price, volume, RSI and MACD chart"></canvas></div>
+</main>
+<script>
+const $=s=>document.querySelector(s),C=$('#c'),g=C.getContext('2d'),END=278.38;
+const R={'1D':[78,-1.89,.0016],'1W':[130,3.4,.0022],'1M':[22,11.8,.012],'3M':[63,15.21,.015],'6M':[126,9.6,.017],'1Y':[252,-7.88,.019],'3Y':[156,46,.032],'5Y':[260,112,.036],All:[400,19221,.07]};
+const on={ob:1,fvg:1,sr:1,s20:1,s50:1,s200:1,vol:1,rsi:1,macd:1};let range='1Y',type='line',log=false,hover=null,D;
+function data(k){let [n,ch,v]=R[k],s=[...k].reduce((a,c)=>a*31+c.charCodeAt(0),7);const rnd=()=>(s=(s*16807)%2147483647)/2147483647,nz=()=>Math.sqrt(-2*Math.log(rnd()))*Math.cos(6.283*rnd());
+ const walk=(m,a,b)=>{let w=[0];for(let i=1;i<m;i++)w[i]=w[i-1]+nz()*v;return w.map((x,i)=>Math.exp(Math.log(a)+(Math.log(b/a))*i/(m-1)+x-w[m-1]*i/(m-1)))};
+ const start=END/(1+ch/100),c=[...walk(200,start*(k=='All'?.8:1.05),start),...walk(n,start,END)];
+ const b=c.map((x,i)=>{const o=i?c[i-1]*(1+nz()*v*.25):x;return{o,c:x,h:Math.max(o,x)*(1+rnd()*v*.7),l:Math.min(o,x)*(1-rnd()*v*.7),v:(.5+rnd()+(rnd()>.95?2:0))*6e6}});
+ const sma=p=>c.map((_,i)=>i<p-1?null:c.slice(i-p+1,i+1).reduce((a,x)=>a+x,0)/p),ema=(a,p)=>{let e=a[0];return a.map(x=>e+=(x-e)*2/(p+1))};
+ const m=ema(c,12).map((x,i)=>x-ema(c,26)[i]),sg=ema(m,9);let u=0,d=0;
+ const rsi=c.map((x,i)=>{const q=i?x-c[i-1]:0;u=(u*13+Math.max(q,0))/14;d=(d*13+Math.max(-q,0))/14;return 100*u/(u+d||1)});
+ const cut=a=>a.slice(200),B=cut(b),z=[];
+ for(const bull of[1,0]){let f=0,o=0;for(let i=n-3;i>1&&!(f&&o);i--){const a=B[i-2],x=B[i],later=B.slice(i+1);
+  const lo=bull?a.h:x.h,hi=bull?x.l:a.l;
+  if(!f&&hi>lo&&later.every(q=>bull?q.l>lo:q.h<hi)){z.push({t:'fvg',bull,i,lo,hi});f=1}
+  const mv=(x.c-a.c)/a.c;if(!o&&(bull?mv>v*1.8&&a.c<a.o:-mv>v*1.8&&a.c>a.o)&&later.every(q=>bull?q.l>a.l:q.h<a.h)){z.push({t:'ob',bull,i:i-2,lo:a.l,hi:a.h});o=1}}}
+ const piv=B.flatMap((q,i)=>i<4||i>n-5?[]:[['h',1],['l',-1]].filter(([p,s])=>B.slice(i-4,i+5).every(r=>s*(q[p]-r[p])>=0)).map(([p])=>q[p]));
+ const pick=(a,fb)=>{const o=[];for(const p of a)if(o.length<2&&o.every(q=>Math.abs(p/q-1)>v*3))o.push(p);return o.length?o:fb};
+ const sr=[...pick(piv.filter(p=>p>END).sort((a,b)=>a-b),[Math.max(...B.map(q=>q.h))]).map(p=>['R',p]),...pick(piv.filter(p=>p<END).sort((a,b)=>b-a),[Math.min(...B.map(q=>q.l))]).map(p=>['S',p])];
+ return{n,ch,B,z,sr,s20:cut(sma(20)),s50:cut(sma(50)),s200:cut(sma(200)),rsi:cut(rsi),m:cut(m),sg:cut(sg),hist:cut(m.map((x,i)=>x-sg[i]))}}
+const when=i=>{const left=D.n-1-i,d=new Date(2026,11,11);if(range=='1D'){const t=570+i*5;return`${t/60|0}:${String(t%60).padStart(2,0)}`}
+ const step={'1W':.054,'3Y':7,'5Y':7,All:57}[range]||1.45;d.setDate(d.getDate()-Math.round(left*step));
+ return d.toLocaleDateString('en-GB',['3Y','5Y','All'].includes(range)?{month:'short',year:'numeric'}:{day:'numeric',month:'short'})};
+const css=k=>getComputedStyle(document.documentElement).getPropertyValue('--'+k).trim(),fmt=x=>x==null?'–':x.toFixed(2);
+function draw(){const W=C.clientWidth,panes=[['vol',72],['rsi',72],['macd',80]].filter(p=>on[p[0]]),H=360+panes.reduce((a,p)=>a+p[1]+26,0)+24,r=devicePixelRatio||1;
+ C.width=W*r;C.height=H*r;C.style.height=H+'px';g.scale(r,r);g.font='11px Instrument Sans,system-ui';g.textBaseline='middle';
+ const {n,B}=D,w=W-66,step=w/n,X=i=>(i+.5)*step,col={};['ink','mute','line','card','good','bad','s20','s50','s200','fvg','soft'].forEach(k=>col[k]=css(k));
+ const path=(a,Y,c,lw=1.5)=>{g.beginPath();let up=1;a.forEach((v,i)=>{if(v==null)return;g[up?'moveTo':'lineTo'](X(i),Y(v));up=0});g.strokeStyle=c;g.lineWidth=lw;g.stroke()};
+ const seg=(x1,y1,x2,y2,c,dash=[])=>{g.beginPath();g.setLineDash(dash);g.moveTo(x1,y1);g.lineTo(x2,y2);g.strokeStyle=c;g.lineWidth=1;g.stroke();g.setLineDash([])};
+ const rect=(x,y,a,b,c,al=1)=>{g.globalAlpha=al;g.fillStyle=c;g.fillRect(x,y,a,b);g.globalAlpha=1};
+ const text=(t,x,y,c=col.mute,al='left')=>{g.fillStyle=c;g.textAlign=al;g.fillText(t,x,y)};
+ let lo=Math.min(...B.map(b=>b.l)),hi=Math.max(...B.map(b=>b.h));const f=log?Math.log:x=>x,inv=log?Math.exp:x=>x,pad=(f(hi)-f(lo))*.07,a=f(lo)-pad,z=f(hi)+pad,Y=p=>350-(f(p)-a)/(z-a)*340;
+ for(let i=0;i<5;i++){const p=inv(a+(z-a)*(i+.5)/5);seg(0,Y(p),w,Y(p),col.line);if(p>0)text(p.toFixed(p<10?2:p<100?1:0),w+10,Y(p))}
+ g.save();g.beginPath();g.rect(0,0,w,356);g.clip();const tags=[];
+ D.z.filter(q=>on[q.t]).forEach(q=>{const c=q.t=='fvg'?col.fvg:q.bull?col.good:col.bad,y=Y(q.hi);rect(X(q.i),y,w-X(q.i),Math.max(Y(q.lo)-y,3),c,.14);rect(X(q.i),y,2,Math.max(Y(q.lo)-y,3),c);
+  text((q.bull?'Bull ':'Bear ')+(q.t=='ob'?'OB':'FVG'),w-6,(y+Y(q.lo))/2,c,'right')});
+ if(type=='line'){path(B.map(b=>b.c),Y,col.ink,1.8)}else B.forEach((b,i)=>{const c=b.c>=b.o?col.good:col.bad;seg(X(i),Y(b.h),X(i),Y(b.l),c);rect(X(i)-step*.32,Y(Math.max(b.o,b.c)),Math.max(step*.64,1),Math.max(Math.abs(Y(b.o)-Y(b.c)),1),c)});
+ ['s20','s50','s200'].forEach(k=>on[k]&&path(D[k],Y,col[k],1.3));g.restore();
+ if(on.sr)D.sr.forEach(([l,p])=>{const c=l=='R'?col.bad:col.good;seg(0,Y(p),w,Y(p),c,[4,5]);tags.push([p,col.soft,c,l+' '])});
+ const tone=D.ch>=0?col.good:col.bad;seg(0,Y(END),w,Y(END),tone,[1,4]);tags.unshift([END,tone,'#fff']);
+ const used=[];tags.forEach(([p,bg,fg,l=''])=>{let y=Y(p);while(used.some(u=>Math.abs(u-y)<20))y+=p<END?20:-20;used.push(y);rect(w+4,y-9,60,18,bg);text(l+p.toFixed(2),w+34,y,fg,'center')});
+ let top=360;panes.forEach(([k,h])=>{seg(0,top+4,W,top+4,col.line);const y0=top+26,i=hover??n-1;
+  if(k=='vol'){const mx=Math.max(...B.map(b=>b.v));text('Volume  '+(B[i].v/1e6).toFixed(1)+'M',0,top+17,col.ink);B.forEach((b,j)=>rect(X(j)-step*.32,y0+h-b.v/mx*h,Math.max(step*.64,1),b.v/mx*h,b.c>=b.o?col.good:col.bad,.5))}
+  if(k=='rsi'){const q=v=>y0+h-v/100*h;text('RSI 14  '+D.rsi[i].toFixed(1),0,top+17,col.ink);[30,70].forEach(v=>{seg(0,q(v),w,q(v),col.line,[3,4]);text(v,w+10,q(v))});path(D.rsi,q,col.s200)}
+  if(k=='macd'){const mx=Math.max(...D.m.map(Math.abs),...D.sg.map(Math.abs)),q=v=>y0+h/2-v/mx*h/2;text('MACD 12 26 9  '+fmt(D.hist[i]),0,top+17,col.ink);D.hist.forEach((v,j)=>rect(X(j)-step*.3,Math.min(q(0),q(v)),Math.max(step*.6,1),Math.abs(q(v)-q(0)),v>=0?col.good:col.bad,.5));path(D.m,q,col.s20);path(D.sg,q,col.s50)}
+  top+=h+26});
+ const count=Math.max(2,w/110|0);for(let k=0;k<count;k++){const i=Math.round((k+.5)*n/count-.5);text(when(i),X(i),H-10,col.mute,'center')}
+ if(hover!=null){seg(X(hover),0,X(hover),H-22,col.mute,[4,4]);const p=B[hover].c,y=Y(p);seg(0,y,w,y,col.ink,[4,4]);g.beginPath();g.arc(X(hover),y,4,0,7);g.fillStyle=col.ink;g.fill();rect(w+4,y-10,60,20,col.ink);text(p.toFixed(2),w+34,y,col.card,'center');
+  const since=(END/p-1)*100,t=when(hover)+(hover<n-1?`  (${since>=0?'+':''}${since.toFixed(1)}% since)`:''),tw=g.measureText(t).width+16,x=Math.min(Math.max(X(hover)-tw/2,0),w-tw);rect(x,H-20,tw,20,col.ink);text(t,x+tw/2,H-10,col.card,'center')}}
+function load(){D=data(range);hover=null;const d=END-END/(1+D.ch/100),e=$('#chg');$('#px').textContent=END.toFixed(2);
+ e.textContent=`${d>=0?'+':''}${d.toFixed(2)} (${D.ch>=0?'+':''}${D.ch}%) ${range=='1D'?'since open':range=='All'?'all time':'over '+range}`;e.style.color=`var(--${d>=0?'good':'bad'})`;
+ log=range=='All';draw()}
+function seg(id,items,cur,cb){const el=$(id);el.innerHTML='<i></i>'+items.map(([k,h])=>`<button data-k="${k}" aria-label="${k}">${h}</button>`).join('');
+ const set=k=>{el.querySelectorAll('button').forEach(b=>{const s=b.dataset.k==k;b.setAttribute('aria-pressed',s);if(s)Object.assign(el.firstChild.style,{width:b.offsetWidth+'px',transform:`translateX(${b.offsetLeft}px)`})})};
+ el.onclick=e=>{const b=e.target.closest('button');if(b){set(b.dataset.k);cb(b.dataset.k)}};set(cur);addEventListener('resize',()=>set(el.querySelector('[aria-pressed=true]').dataset.k));document.fonts.ready.then(()=>set(el.querySelector('[aria-pressed=true]').dataset.k))}
+seg('#range',Object.keys(R).map(k=>[k,k]),range,k=>{range=k;load()});
+seg('#type',[['line','<svg viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-9"/></svg>Line'],['candles','<svg viewBox="0 0 24 24"><path d="M7 3v4m0 9v5M17 3v6m0 7v3"/><rect x="4.5" y="7" width="5" height="9" rx="1"/><rect x="14.5" y="9" width="5" height="7" rx="1"/></svg>Candles']],type,k=>{type=k;draw()});
+$('#chips').innerHTML=[['ob','Order blocks','good'],['fvg','FVG','fvg'],['sr','Support / resistance','mute'],['s20','SMA 20','s20'],['s50','SMA 50','s50'],['s200','SMA 200','s200'],['vol','Volume','mute'],['rsi','RSI','s200'],['macd','MACD','s20']].map(([k,l,c])=>`<button class="chip" data-k="${k}" aria-pressed="true" style="--c:var(--${c})"><b></b>${l}</button>`).join('');
+$('#chips').onclick=e=>{const b=e.target.closest('button');if(!b)return;on[b.dataset.k]^=1;b.setAttribute('aria-pressed',!!on[b.dataset.k]);draw()};
+C.onpointermove=C.onpointerdown=e=>{const x=e.offsetX/((C.clientWidth-66)/D.n)|0;hover=Math.min(Math.max(x,0),D.n-1);draw()};
+C.onpointerleave=()=>{hover=null;draw()};addEventListener('resize',draw);matchMedia('(prefers-color-scheme:dark)').onchange=draw;load();document.fonts.ready.then(draw);
+</script></body></html>

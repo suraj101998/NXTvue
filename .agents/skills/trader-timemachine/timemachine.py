@@ -449,16 +449,20 @@ def rule_stop(rule, oh, ol, entry, long):
 
 
 def history_replay(sessions, rule, last, side="buy"):
-    """The plan's rule on every past full session: entry = the first bar after the
-    opening range to close beyond it (up to the --until bar), then stop first, then
-    target, bar by bar, else the close at --until."""
+    """The plan's rule on every past full session: for orb, entry = the first bar
+    after the opening range to close beyond it; for non-orb setups (level/daily),
+    entry = the same time-of-day bar slot with the plan's stop_pct and target_r."""
     long = side == "buy"
     n = rule["or_minutes"] // 5
+    is_orb = rule.get("setup", "orb") == "orb"
     trades = []
     for d, D in sessions:
         oh, ol = opening_range(D, n)
-        kk = next((i for i in range(n, last + 1) if (D[i]["c"] > oh if long else D[i]["c"] < ol)), None)
-        if kk is None:
+        if is_orb:
+            kk = next((i for i in range(n, last + 1) if (D[i]["c"] > oh if long else D[i]["c"] < ol)), None)
+        else:
+            kk = min(rule.get("entry_bar", n), last)
+        if kk is None or kk >= last:
             continue
         e = round(D[kk]["c"], 2)
         s = rule_stop(rule, oh, ol, e, long)
@@ -537,9 +541,8 @@ def normalize_plan(raw, src="flags"):
     if side not in ("buy", "sell"):
         raise TMError("side must be buy or sell, got %r" % raw.get("side"))
     interval = str(raw.get("interval") or "5m")
-    if interval != "5m":
-        raise TMError("5-minute bars only (the plan says %s): Yahoo keeps 60 days of 5-min bars but only about "
-                      "7 days of 1-min bars, too few sessions for a fair replay pool" % interval)
+    if interval not in ("5m", "1m"):
+        raise TMError("5-minute or 1-minute plans only (the plan says %s)" % interval)
     try:
         date = datetime.date.fromisoformat(str(raw.get("date") or "")).isoformat()
     except ValueError:
@@ -553,19 +556,24 @@ def normalize_plan(raw, src="flags"):
     k = None
     if raw.get("entry_time"):
         close_min = parse_clock(raw["entry_time"], "entry_time")
-        if (close_min - OPEN_MIN) % 5:
-            raise TMError("entry_time %s is not on the 5-minute grid (use the bar's close, e.g. 10:15 AM)"
-                          % raw["entry_time"])
-        k = (close_min - OPEN_MIN) // 5 - 1
+        if interval == "5m":
+            if (close_min - OPEN_MIN) % 5:
+                raise TMError("entry_time %s is not on the 5-minute grid (use the bar's close, e.g. 10:15 AM)"
+                              % raw["entry_time"])
+            k = (close_min - OPEN_MIN) // 5 - 1
+        else:
+            # Map 1-minute close time onto the enclosing 5-minute bar slot
+            k = max(0, (close_min - OPEN_MIN - 1) // 5)
     if raw.get("entry_bar") is not None:
         try:
             kb = int(raw["entry_bar"])
         except (TypeError, ValueError):
             raise TMError("entry_bar must be a bar number, got %r" % raw["entry_bar"])
-        if k is not None and kb != k:
+        kb_grid = (kb // 5) if interval == "1m" else kb
+        if k is not None and kb_grid != k:
             raise TMError("the plan disagrees with itself: entry_bar %d but entry_time %s is bar %d"
                           % (kb, raw["entry_time"], k))
-        k = kb
+        k = kb_grid
     if k is None:
         raise TMError("the plan needs entry_time (the entry bar's close, e.g. 10:15 AM) or entry_bar")
     if not 0 <= k <= SESSION_BARS - 2:
@@ -586,20 +594,22 @@ def normalize_plan(raw, src="flags"):
         "stop": stop, "target": target, "risk_per_share": round(risk, 2),
         "target_r": round(((target - entry) if long else (entry - target)) / risk, 2),
         "opening_range": dict(orng, minutes=or_min) if isinstance(orng, dict) else {"minutes": or_min},
-        "stop_rule": str(raw.get("stop_rule") or "auto"), "interval": "5m",
+        "stop_rule": str(raw.get("stop_rule") or "auto"), "interval": "5m", "plan_interval": interval,
         "flat_by": raw.get("flat_by"), "from": src,
     }
 
 
 def resolve_rule(plan, entry_day):
-    """The rule the history replay uses: orb, the plan's opening range, its stop rule
-    (or_mid, or_low / or_high, or 'pct' = the plan's stop distance as a percent of
-    the entry), and the plan's target R. 'auto' works the stop rule out from the
-    plan day's own opening range. None when the setup is not orb."""
-    if plan["setup"].lower() != "orb":
-        return None
+    """The rule the history replay uses: orb (opening range + stop rule + target R)
+    or non-orb setups (level/daily setups using time-of-day bar + pct stop + target R)."""
     long = plan["side"] == "buy"
     n = plan["opening_range"]["minutes"] // 5
+    setup = plan["setup"].lower()
+    if setup != "orb":
+        return {"setup": setup, "or_minutes": plan["opening_range"]["minutes"], "stop_rule": "pct",
+                "target_r": plan["target_r"],
+                "stop_pct": round(100.0 * plan["risk_per_share"] / plan["entry"], 4),
+                "entry_bar": plan["entry_bar"]}
     rule = {"setup": "orb", "or_minutes": plan["opening_range"]["minutes"], "stop_rule": plan["stop_rule"],
             "target_r": plan["target_r"],
             "stop_pct": round(100.0 * plan["risk_per_share"] / plan["entry"], 4)}

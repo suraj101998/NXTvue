@@ -67,6 +67,27 @@ out/
 .vite/
 **/.vite/
 
+# ─── Trader Skill Runtime Data & Configs ──────────────────────────────────────
+trader/config.json
+trader/config.*.json
+trader/portfolio.json
+trader/portfolio.*.json
+trader/state/
+trader/journal.jsonl
+trader/playbook.json
+trader/orders.json
+trader/entry.json
+trader/plan.json
+trader/prices.json
+trader/alerts.json
+trader/timemachine.json
+trader/watchlist.json
+trader/watchlist.india.json
+trader/universe.india.txt
+trader/sectors.json
+*indmoney_token*.json
+*mcp_config*.json
+
 # ─── Backend Runtime Data ─────────────────────────────────────────────────────
 # Live token store — contains access/refresh tokens, never commit
 apps/backend/data/indmoney_tokens.json
@@ -114,4 +135,23 @@ dashboard.html
 test-results/
 playwright-report/
 portfolio/
+
+.claude
+.cursor
+.windsurf
+.agents
+.github
+.kiro
+.opencode
+.roo
+.qoder
+.gemini
+.trae
+.continue
+.codebuddy
+.factory
+.kilocode
+.warp
+.augment
+.codewhale
 

@@ -879,7 +879,7 @@ def cmd_watchlist(a):
         sym = str(h["symbol"]).upper()
         o = dict(opts)
         if a.setup == "level" and o["level"] is None:
-            o["level"] = h.get("level")
+            o["level"] = h.get("level") or h.get("or_high") or h.get("price")
         try:
             if a.setup == "level" and o["level"] is None:
                 raise EntryError("needs a level: --level PRICE or a \"level\" in the watchlist")

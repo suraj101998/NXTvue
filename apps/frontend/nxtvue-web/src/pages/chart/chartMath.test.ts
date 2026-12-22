@@ -67,7 +67,7 @@ describe('renderChart', () => {
     'A',
   )
   const layers: Layers = { ob: true, fvg: true, sr: true, s20: true, s50: true, s200: true, vol: true, rsi: true, macd: true }
-  const base = { A, N: 60, layers, width: 900, height: 640, hi: null, lo: null, fmt: (p: number) => p.toFixed(2) }
+  const base = { A, N: 60, layers, width: 900, hi: null, lo: null, fmt: (p: number) => p.toFixed(2) }
 
   it('renders candles, price tag and crosshair group', () => {
     const g = renderChart({ ...base, style: 'candle' })

@@ -1,7 +1,10 @@
-import type { CSSProperties, ReactNode } from 'react'
+import { useState, type CSSProperties, type ReactNode } from 'react'
 import type { Polled } from '@/hooks/usePolled'
 import type { Congress, Earnings, EntryState, MarketClock, NewsFeed, NseDisclosures, Scan, Setups, TimeMachine, TradeDesk } from '@/api/desk'
 import { EXCHANGE, ago, big, dash, type DeskMarket } from './chartFormat'
+import { PanelState, TableWrap } from './ChartUi'
+import type { IndiaFundamentals } from '@/api/india'
+import { NewsCard } from './Quality'
 
 type Css = CSSProperties & Record<`--${string}`, string | number>
 const st = (v: Css): CSSProperties => v
@@ -16,18 +19,15 @@ export function Head({ title, sub, children }: { title: string; sub: ReactNode; 
   )
 }
 
-/** One-line state for a polled resource that has no data yet. */
+/** Unified loading/error/retry state for polled desk panels. */
 export function Waiting({ p, what }: { p: Polled<unknown>; what: string }) {
-  if (p.loading) return <div className="empty">Loading {what}…</div>
-  return <div className="empty">{what} unavailable{p.error ? `: ${p.error}` : ''}</div>
+  return <PanelState loading={p.loading} error={p.error} what={what} onRetry={p.refresh} />
 }
-
-/** The exchange a desk panel reads: its name, clock zone and (for the sizing rows) currency sign. */
 
 const tone = (x: number | null | undefined) => (x == null ? '' : x >= 0 ? 'up' : 'dn')
 const pct = (x: number | null | undefined, d = 1) => (x == null ? '—' : `${x >= 0 ? '+' : '−'}${Math.abs(x).toFixed(d)}%`)
 
-// ─── Clock + entry timer (trader-alerts, trader-entry) ───────────────────────
+// ─── Clock + entry timer ─────────────────────────────────────────────────────
 
 export function EntryPanel({ clock, trade, symbol, market }: { clock: Polled<MarketClock>; trade: Polled<TradeDesk>; symbol: string; market: DeskMarket }) {
   const e: EntryState | undefined = trade.data?.entry
@@ -36,7 +36,7 @@ export function EntryPanel({ clock, trade, symbol, market }: { clock: Polled<Mar
   const col = e?.status === 'triggered' ? 'u' : e?.status === 'expired' ? 'd' : 'a'
   return (
     <div className="pn">
-      <Head title="Entry timer" sub={`Opening-range breakout watch on ${symbol}, 5-minute bars (trader-entry)`}>
+      <Head title="Intraday entry timer" sub={`Opening-range breakout watch on ${symbol}, 5-minute bars`}>
         <div className="tags" style={{ marginTop: 0, marginBottom: 12 }}>
           {c && <span className={`tg ${c.open ? 'u' : 'd'}`}>{ex.name} {c.open ? 'open' : 'closed'}</span>}
           {c && <span className="tg">{c.now_new_york} {ex.tz}</span>}
@@ -90,7 +90,7 @@ export function EntryPanel({ clock, trade, symbol, market }: { clock: Polled<Mar
   )
 }
 
-// ─── Exit plan, sizing, risk, alerts (trader-exit/budget/risk/alerts/broker) ─
+// ─── Exit plan, sizing, risk, alerts ─────────────────────────────────────────
 
 export function PlanPanel({ trade, hasBudget, market, cu }: { trade: Polled<TradeDesk>; hasBudget: boolean; market: DeskMarket; cu: string }) {
   const t = trade.data
@@ -99,11 +99,11 @@ export function PlanPanel({ trade, hasBudget, market, cu }: { trade: Polled<Trad
   const r = t?.risk?.results[0]
   return (
     <div className="pn">
-      <Head title="Exit plan, size and risk check" sub="Stop and target (trader-exit), whole-share sizing (trader-budget), limits check (trader-risk), alerts (trader-alerts)" />
+      <Head title="Intraday ORB exit plan & risk" sub="Opening-range stop, 2R target, whole-share sizing and session risk limits" />
       {!t ? (
         <Waiting p={trade} what="trade plan" />
       ) : !p ? (
-        <div className="empty">{t.plan_error ?? 'No plan yet.'}</div>
+        <PanelState empty={t.plan_error ?? 'No intraday plan yet.'} what="intraday plan" />
       ) : (
         <>
           <div className="lad">
@@ -161,7 +161,7 @@ export function PlanPanel({ trade, hasBudget, market, cu }: { trade: Polled<Trad
               <div className="note">{z.refusal ?? `Bound by ${z.bound_by}. ${z.limits.filter((l) => l.binds).map((l) => l.how).join(' ')}`}</div>
             </>
           ) : (
-            <div className="note">{hasBudget ? 'Sizing unavailable.' : 'Enter your capital in the trade-plan calculator to size this trade against your limits.'}</div>
+            <div className="note">{hasBudget ? 'Sizing unavailable.' : 'Intraday ORB levels shown above.'}</div>
           )}
           {r && (
             <div className="tags" style={{ marginTop: 12 }}>
@@ -207,7 +207,7 @@ export function PlanPanel({ trade, hasBudget, market, cu }: { trade: Polled<Trad
   )
 }
 
-// ─── Time machine (trader-timemachine) ───────────────────────────────────────
+// ─── Time machine ────────────────────────────────────────────────────────────
 
 export function TimeMachinePanel({ tm }: { tm: Polled<TimeMachine> }) {
   const d = tm.data
@@ -215,7 +215,7 @@ export function TimeMachinePanel({ tm }: { tm: Polled<TimeMachine> }) {
   const mx = Math.max(1, ...bins)
   return (
     <div className="pn">
-      <Head title="Time machine" sub={d ? `${d.mc.replays.toLocaleString('en-US')} replays from ${d.mc.pool_sessions} sessions (${d.mc.pool_from} to ${d.mc.pool_to})` : 'Monte Carlo replay of the plan (trader-timemachine)'} />
+      <Head title="Time machine" sub={d ? `${d.mc.replays.toLocaleString('en-US')} replays from ${d.mc.pool_sessions} sessions (${d.mc.pool_from} to ${d.mc.pool_to})` : 'Monte Carlo simulation of historical intraday sessions'} />
       {!d ? (
         <Waiting p={tm} what="time machine" />
       ) : (
@@ -273,16 +273,16 @@ export function TimeMachinePanel({ tm }: { tm: Polled<TimeMachine> }) {
   )
 }
 
-// ─── News (trader-news) ──────────────────────────────────────────────────────
+// ─── News ────────────────────────────────────────────────────────────────────
 
 export function NewsPanel({ news, symbol }: { news: Polled<NewsFeed>; symbol: string }) {
   const d = news.data
   const now = news.updatedAt?.getTime() ?? 0
   if (d && !d.items.length) return null
-  if (!d && !news.loading) return null
+  if (!d && !news.loading && !news.error) return null
   return (
     <div className="pn">
-      <Head title="News monitor" sub={`Headlines${d?.sec_enabled ? ', SEC 8-K filings' : ''} and price move for ${symbol} (trader-news)`}>
+      <Head title="News monitor" sub={`Headlines${d?.sec_enabled ? ', SEC 8-K filings' : ''} and price move for ${symbol}`}>
         {d?.moves.map((m) => (
           <div key={m.ticker} className="tags" style={{ marginTop: 0, marginBottom: 6 }}>
             <span className={`tg ${m.pct >= 0 ? 'u' : 'd'}`}>
@@ -311,7 +311,7 @@ export function NewsPanel({ news, symbol }: { news: Polled<NewsFeed>; symbol: st
           ))}
         </div>
       ) : (
-        <div className="empty">No recent headlines.</div>
+        <PanelState empty="No recent headlines." what="news" />
       )}
       {d?.errors.map((e) => (
         <div key={e} className="note">
@@ -322,48 +322,50 @@ export function NewsPanel({ news, symbol }: { news: Polled<NewsFeed>; symbol: st
   )
 }
 
-// ─── Earnings analyst (trader-analyst) ───────────────────────────────────────
+// ─── Earnings analyst ────────────────────────────────────────────────────────
 
 export function EarningsPanel({ er, cur }: { er: Polled<Earnings>; cur: string }) {
   const d = er.data
-  if ((!d && !er.loading) || (d && !d.rows.length)) return null
+  if ((!d && !er.loading && !er.error) || (d && !d.rows.length)) return null
   return (
     <div className="pn">
-      <Head title="Earnings analyst" sub={d ? `What changed in the latest reported quarters · ${d.source}` : 'Reported numbers (trader-analyst)'} />
+      <Head title="Earnings analyst" sub={d ? `What changed in the latest reported quarters · ${d.source}` : 'Reported quarterly financials'} />
       {!d ? (
         <Waiting p={er} what="earnings" />
       ) : (
         <>
-          <table>
-            <thead>
-              <tr>
-                <th>Quarter</th>
-                <th>Revenue</th>
-                <th>Net inc.</th>
-                <th>EPS</th>
-                <th>Net margin</th>
-                <th>Rev YoY</th>
-              </tr>
-            </thead>
-            <tbody>
-              {d.rows.slice(0, 5).map((r) => (
-                <tr key={r.end}>
-                  <td>{r.end}</td>
-                  <td>
-                    {cur}
-                    {big(r.revenue)}
-                  </td>
-                  <td>
-                    {cur}
-                    {big(r.net_income)}
-                  </td>
-                  <td>{dash(r.eps_diluted)}</td>
-                  <td>{dash(r.net_margin, 1, '%')}</td>
-                  <td className={tone(r.revenue_yoy)}>{pct(r.revenue_yoy)}</td>
+          <TableWrap>
+            <table>
+              <thead>
+                <tr>
+                  <th>Quarter</th>
+                  <th>Revenue</th>
+                  <th>Net inc.</th>
+                  <th>EPS</th>
+                  <th>Net margin</th>
+                  <th>Rev YoY</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {d.rows.slice(0, 5).map((r) => (
+                  <tr key={r.end}>
+                    <td>{r.end}</td>
+                    <td>
+                      {cur}
+                      {big(r.revenue)}
+                    </td>
+                    <td>
+                      {cur}
+                      {big(r.net_income)}
+                    </td>
+                    <td>{dash(r.eps_diluted)}</td>
+                    <td>{dash(r.net_margin, 1, '%')}</td>
+                    <td className={tone(r.revenue_yoy)}>{pct(r.revenue_yoy)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </TableWrap>
           <div className="dl">
             {d.changes.map((c) => (
               <p key={c}>{c}</p>
@@ -375,14 +377,14 @@ export function EarningsPanel({ er, cur }: { er: Polled<Earnings>; cur: string }
   )
 }
 
-// ─── Scanner (trader-scanner) ────────────────────────────────────────────────
+// ─── Scanner ─────────────────────────────────────────────────────────────────
 
 export function SetupsPanel({ setups, scan, onOpen, market }: { setups: Polled<Setups>; scan: Polled<Scan>; onOpen: (sym: string) => void; market: DeskMarket }) {
   const s = setups.data
   const sc = scan.data
   return (
     <div className="pn">
-      <Head title="Chart scanner" sub="Daily-close setups for this symbol, then the market-wide scan (trader-scanner)">
+      <Head title="Chart scanner" sub="Daily-close setups for this symbol and market-wide scan">
         <div className="tags" style={{ marginTop: 0, marginBottom: 10 }}>
           {s ? (
             s.setups.length ? (
@@ -419,7 +421,7 @@ export function SetupsPanel({ setups, scan, onOpen, market }: { setups: Polled<S
         {sc ? (sc.state === 'ready' ? `Market scan · ${sc.counts?.scanned ?? 0} liquid stocks · ${sc.counts?.hits ?? 0} setups · close ${sc.as_of}` : sc.state === 'running' ? `Market scan running ${sc.progress[0] ?? 0}/${sc.progress[1] ?? '?'}` : 'Market scan failed') : 'Market scan'}
       </div>
       {sc && sc.hits.length ? (
-        <div className="scr" style={{ maxHeight: 220 }}>
+        <TableWrap maxHeight={220}>
           <table>
             <thead>
               <tr>
@@ -444,20 +446,25 @@ export function SetupsPanel({ setups, scan, onOpen, market }: { setups: Polled<S
               ))}
             </tbody>
           </table>
-        </div>
+        </TableWrap>
       ) : (
-        <div className="empty">{sc?.error ?? (sc?.state === 'running' ? `Scanning the ${market === 'india' ? 'NSE' : 'US'} universe, this takes a minute.` : 'No scan results yet.')}</div>
+        <PanelState
+          loading={scan.loading || sc?.state === 'running'}
+          error={scan.error ?? sc?.error ?? null}
+          what="market scan"
+          empty={sc?.state === 'running' ? `Scanning the ${market === 'india' ? 'NSE' : 'US'} universe, this takes a minute.` : 'No scan results yet.'}
+          onRetry={scan.refresh}
+        />
       )}
     </div>
   )
 }
 
-// ─── NSE disclosures: India's counterpart to SEC filings and Congress trades ─
+// ─── NSE disclosures ─────────────────────────────────────────────────────────
 
 const num = (x: number | null | undefined) => (x == null ? '—' : x.toLocaleString('en-IN'))
 const inr = (x: number | null | undefined) => (x == null ? '—' : `₹${x.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`)
 
-/** Drop repeated filings and the boilerplate that only restates the subject, so each row says something. */
 const announcements = (list: NseDisclosures['announcements']) => {
   const seen = new Set<string>()
   return list
@@ -473,12 +480,12 @@ const shortTime = (t: string | null) => (t ?? '').replace(/^(\d\d)-(\w{3})-\d{4}
 
 export function DisclosuresPanel({ dc, symbol }: { dc: Polled<NseDisclosures>; symbol: string }) {
   const d = dc.data
-  if ((!d && !dc.loading) || (d && !d.announcements.length && !d.insider.length && !d.deals.length)) return null
+  if ((!d && !dc.loading && !dc.error) || (d && !d.announcements.length && !d.insider.length && !d.deals.length)) return null
   return (
     <div className="pn">
       <Head
         title="NSE disclosures"
-        sub={`Corporate announcements, SEBI insider trades and bulk, block and short deals for ${symbol}, straight from NSE`}
+        sub={`Corporate announcements, SEBI insider trades and bulk, block and short deals for ${symbol}`}
       >
         {d && (
           <div className="tags" style={{ marginTop: 0, marginBottom: 8 }}>
@@ -517,7 +524,7 @@ export function DisclosuresPanel({ dc, symbol }: { dc: Polled<NseDisclosures>; s
           )}
           <div className="lb" style={{ margin: '14px 0 6px' }}>Insider trades (SEBI PIT)</div>
           {d.insider.length ? (
-            <div className="scr" style={{ maxHeight: 220 }}>
+            <TableWrap maxHeight={220}>
               <table>
                 <thead>
                   <tr>
@@ -550,13 +557,13 @@ export function DisclosuresPanel({ dc, symbol }: { dc: Polled<NseDisclosures>; s
                   ))}
                 </tbody>
               </table>
-            </div>
+            </TableWrap>
           ) : (
             <div className="empty">No insider trades on file.</div>
           )}
           <div className="lb" style={{ margin: '14px 0 6px' }}>Bulk, block and short deals</div>
           {d.deals.length ? (
-            <div className="scr" style={{ maxHeight: 160 }}>
+            <TableWrap maxHeight={160}>
               <table>
                 <thead>
                   <tr>
@@ -579,7 +586,7 @@ export function DisclosuresPanel({ dc, symbol }: { dc: Polled<NseDisclosures>; s
                   ))}
                 </tbody>
               </table>
-            </div>
+            </TableWrap>
           ) : (
             <div className="empty">No bulk, block or short deals reported for {symbol} in the latest NSE snapshot.</div>
           )}
@@ -594,7 +601,7 @@ export function DisclosuresPanel({ dc, symbol }: { dc: Polled<NseDisclosures>; s
   )
 }
 
-// ─── Congress trades (trader-pelosi) ─────────────────────────────────────────
+// ─── Congress trades ─────────────────────────────────────────────────────────
 
 export function CongressPanel({ cg, symbol, onOpen }: { cg: Polled<Congress>; symbol: string; onOpen: (sym: string) => void }) {
   const d = cg.data
@@ -603,7 +610,7 @@ export function CongressPanel({ cg, symbol, onOpen }: { cg: Polled<Congress>; sy
   const list = (mine.length ? mine : rows).slice(0, 12)
   return (
     <div className="pn">
-      <Head title="Congress trades" sub={d ? `STOCK Act disclosures from the House Clerk · ${d.filings_scanned} filings scanned (trader-pelosi)` : 'House Periodic Transaction Reports (trader-pelosi)'}>
+      <Head title="Congress trades" sub={d ? `STOCK Act disclosures from the House Clerk · ${d.filings_scanned} filings scanned` : 'House Periodic Transaction Reports'}>
         {d && mine.length > 0 && (
           <div className="tags" style={{ marginTop: 0, marginBottom: 8 }}>
             <span className="tg a">{mine.length} trade{mine.length > 1 ? 's' : ''} in {symbol}</span>
@@ -613,7 +620,7 @@ export function CongressPanel({ cg, symbol, onOpen }: { cg: Polled<Congress>; sy
       {!d ? (
         <Waiting p={cg} what="congress trades" />
       ) : list.length ? (
-        <div className="scr">
+        <TableWrap maxHeight={340}>
           <table>
             <thead>
               <tr>
@@ -648,11 +655,128 @@ export function CongressPanel({ cg, symbol, onOpen }: { cg: Polled<Congress>; sy
               ))}
             </tbody>
           </table>
-        </div>
+        </TableWrap>
       ) : (
-        <div className="empty">No disclosed trades in the window.</div>
+        <PanelState empty="No disclosed trades in the window." what="congress trades" />
       )}
       {d && <div className="note">{d.note}</div>}
+    </div>
+  )
+}
+
+// ─── Consolidated Tabbed Desk Workspace ──────────────────────────────────────
+
+type DeskTab = 'execution' | 'simulation' | 'intel' | 'filings'
+
+export function DeskWorkspace({
+  hasDesk,
+  isUs,
+  deskMarket,
+  sym,
+  displayName,
+  budget,
+  cu,
+  clock,
+  trade,
+  tm,
+  news,
+  earnings,
+  setups,
+  scan,
+  congress,
+  disclosures,
+  openDesk,
+  openUs,
+  inFund,
+}: {
+  hasDesk: boolean
+  isUs: boolean
+  deskMarket: DeskMarket
+  sym: string
+  displayName: string
+  budget: number | null
+  cu: string
+  clock: Polled<MarketClock>
+  trade: Polled<TradeDesk>
+  tm: Polled<TimeMachine>
+  news: Polled<NewsFeed>
+  earnings: Polled<Earnings>
+  setups: Polled<Setups>
+  scan: Polled<Scan>
+  congress: Polled<Congress>
+  disclosures: Polled<NseDisclosures>
+  openDesk: (s: string) => void
+  openUs: (s: string) => void
+  inFund?: Polled<IndiaFundamentals>
+}) {
+  const [tab, setTab] = useState<DeskTab>(hasDesk ? 'execution' : 'intel')
+  const anyDeskOnline = Boolean(clock.data || trade.data || news.data || setups.data)
+  const freshText = trade.updatedAt || clock.updatedAt ? `Synced ${(trade.updatedAt ?? clock.updatedAt)!.toLocaleTimeString('en-GB')}` : anyDeskOnline ? 'Data ready' : 'Syncing'
+
+  const tabs: { id: DeskTab; label: string }[] = [
+    ...(hasDesk ? [{ id: 'execution' as const, label: 'Execution & ORB' }, { id: 'simulation' as const, label: 'Time Machine' }] : []),
+    { id: 'intel', label: isUs ? 'News & Earnings' : 'News & Announcements' },
+    { id: 'filings', label: isUs ? 'Scanner & Congress' : 'Scanner & Disclosures' },
+  ]
+
+  return (
+    <div className="desk-ws">
+      <div className="dh">
+        <h3>Trader desk</h3>
+        <div className="tags">
+          {hasDesk && clock.data && (
+            <span className={`tg ${clock.data.open ? 'u' : 'd'}`}>
+              {EXCHANGE[deskMarket].name} {clock.data.open ? 'open' : 'closed'}
+            </span>
+          )}
+          <span className={`tg ${anyDeskOnline ? 'a' : ''}`}>{freshText}</span>
+          <span className="tg">{hasDesk ? `${EXCHANGE[deskMarket].name} intraday tools` : 'Research tools'}</span>
+        </div>
+      </div>
+
+      <div className="desk-tabs-wrap">
+        <div className="seg desk-tabs" role="tablist" aria-label="Trader desk sections">
+          {tabs.map((t) => (
+            <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} className={tab === t.id ? 'on' : ''} onClick={() => setTab(t.id)}>
+              {t.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {tab === 'execution' && hasDesk && (
+        <div className="r2" role="tabpanel">
+          <EntryPanel clock={clock} trade={trade} symbol={sym} market={deskMarket} />
+          <PlanPanel trade={trade} hasBudget={budget != null} market={deskMarket} cu={cu} />
+        </div>
+      )}
+
+      {tab === 'simulation' && hasDesk && (
+        <div className="r2" role="tabpanel">
+          <TimeMachinePanel tm={tm} />
+          <SetupsPanel setups={setups} scan={scan} onOpen={openDesk} market={deskMarket} />
+        </div>
+      )}
+
+      {tab === 'intel' && (
+        <div className="r2" role="tabpanel">
+          <NewsPanel news={news} symbol={displayName} />
+          {isUs || !inFund ? (
+            <EarningsPanel er={earnings} cur={cu} />
+          ) : inFund.data ? (
+            <NewsCard d={inFund.data} showEmpty />
+          ) : (
+            <Waiting p={inFund} what="announcements" />
+          )}
+        </div>
+      )}
+
+      {tab === 'filings' && (
+        <div className="r2" role="tabpanel">
+          <SetupsPanel setups={setups} scan={scan} onOpen={openDesk} market={deskMarket} />
+          {hasDesk && (isUs ? <CongressPanel cg={congress} symbol={sym} onOpen={openUs} /> : <DisclosuresPanel dc={disclosures} symbol={sym} />)}
+        </div>
+      )}
     </div>
   )
 }

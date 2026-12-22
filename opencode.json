@@ -1,0 +1,10 @@
+{
+  "mcp": {
+    "servers": {
+      "motionsites": {
+        "type": "remote",
+        "url": "https://studio.motionsites.ai/api/mcp"
+      }
+    }
+  }
+}

@@ -567,6 +567,7 @@ def scan_daily(data, symbols, now_utc, min_price, min_volume):
         tags, nums = find_setups(closes)
         if tags:
             hits.append({"symbol": sym, "setups": tags, "price": round(closes[-1], 2),
+                         "level": round(closes[-1], 2),
                          "close_date": d_last.isoformat(), "rsi": round(nums["rsi"], 1),
                          "volume": int(vol) if vol is not None else None})
     hits.sort(key=lambda h: (-(h["price"] * (h["volume"] or 0)), h["symbol"]))  # most dollars traded first
@@ -729,7 +730,9 @@ def scan_orb(stage1, symbols, day, cutoff, or_minutes, min_price=0.0, min_volume
         counts["confirmed"] += 1
         h = orb_hit(full, n_range)
         if h:
-            hits.append(dict({"symbol": sym, "setups": ["orb"]}, **h))
+            item = dict({"symbol": sym, "setups": ["orb"]}, **h)
+            item.setdefault("level", h.get("or_high"))
+            hits.append(item)
     hits.sort(key=lambda x: (x["_t"], x["symbol"]))
     for h in hits:
         del h["_t"]

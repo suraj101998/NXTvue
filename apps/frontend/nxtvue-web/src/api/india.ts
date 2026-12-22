@@ -65,9 +65,71 @@ export interface IndiaQuarter {
   eps: number | null
 }
 
+export interface IndiaGrowthPoint {
+  label: string
+  value: number | null
+}
+
+export interface IndiaShareholding {
+  periods: string[]
+  promoters: (number | null)[]
+  fiis: (number | null)[]
+  diis: (number | null)[]
+  public: (number | null)[]
+  shareholders: (number | null)[]
+}
+
+export interface IndiaAnnualPnl {
+  period: string
+  revenue: number | null
+  operatingProfit: number | null
+  margin: number | null
+  netIncome: number | null
+  eps: number | null
+}
+
+export interface IndiaAnnualBalance {
+  period: string
+  equity: number | null
+  debt: number | null
+  totalAssets: number | null
+}
+
+export interface IndiaAnnualCashflow {
+  period: string
+  operating: number | null
+  investing: number | null
+  financing: number | null
+  free: number | null
+}
+
+export interface IndiaPeer {
+  name: string
+  symbol: string | null
+  self: boolean
+  note: string | null
+  cmp: number | null
+  pe: number | null
+  marketCap: number | null
+  divYield: number | null
+  profitQtr: number | null
+  profitVar: number | null
+  salesQtr: number | null
+  salesVar: number | null
+  roce: number | null
+}
+
+export interface IndiaAnnouncement {
+  title: string
+  date: string | null
+  summary: string | null
+  url: string
+}
+
 export interface IndiaFundamentals {
   symbol: string
   stale: boolean
+  logo?: string | null
   name: string | null
   description: string | null
   sector: string | null
@@ -90,9 +152,29 @@ export interface IndiaFundamentals {
     high52w: number | null
     low52w: number | null
     shareholders: number | null
+    roce?: number | null
+    faceValue?: number | null
   }
   /** INR crore. */
   quarters: IndiaQuarter[]
+  /** Everything below comes from Screener.in and may be absent. */
+  pros?: string[]
+  cons?: string[]
+  indices?: string[]
+  growth?: {
+    salesGrowth: IndiaGrowthPoint[]
+    profitGrowth: IndiaGrowthPoint[]
+    priceCagr: IndiaGrowthPoint[]
+    roe: IndiaGrowthPoint[]
+  }
+  shareholding?: IndiaShareholding | null
+  annual?: {
+    pnl: IndiaAnnualPnl[]
+    balance: IndiaAnnualBalance[]
+    cashflow: IndiaAnnualCashflow[]
+  }
+  peers?: IndiaPeer[]
+  announcements?: IndiaAnnouncement[]
 }
 
 export interface NseIndexRow {
